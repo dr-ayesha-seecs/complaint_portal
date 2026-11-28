@@ -83,11 +83,11 @@ To update later: rebuild, upload, extract over `~/complaints_app`, then Restart 
 - Department complaint → chairperson (unless the head is involved) + dean + the official faculty
   dean mailbox (dean.faes@, dean.fvas@, dean.ffhs@, dean.fssh@) as a copy.
 - No confirmed head (placeholder) → the dean receives it even when only the head was due.
-- University Administration offices → only the office Director or Principal Officer mailbox
-  listed on https://mnsuam.edu.pk/offices/ (and the linked office page). The Registrar
-  (registrar@mnsuam.edu.pk) is the fallback only where no mailbox is published (Admissions,
-  Students Affairs, Hall Warden, Transport, Disability coordination, External Linkages,
-  Planning & Development). The Registrar is not copied when an office already has a listed head.
+- University Administration offices → the office Director or Principal Officer mailbox
+  listed on https://mnsuam.edu.pk/offices/ (and the linked office page), with the Registrar
+  (registrar@mnsuam.edu.pk) copied as the "dean" of University Administration, and as the
+  fallback where no mailbox is published (Admissions, Students Affairs, Hall Warden,
+  Transport, Disability coordination, External Linkages, Planning & Development).
 - Escalation to level 2 or "head is involved" → Vice Chancellor (vc@mnsuam.edu.pk).
 - Bullying, discrimination, harassment → harassment focal person (Ms. Somiya Ambreen) and committee address.
 

@@ -20,7 +20,7 @@ export type ContactUpdate = {
  * (DEAN_OFFICE_MAILBOXES) is copied on every dean notification.
  * Chairpersons replace the .invalid placeholders.
  * Departments and offices with no confirmed mailbox stay placeholders
- * (see data/directory.csv): faes-forestry, faes-ipbb, fssh-extension, fssh-islamic,
+ * (see data/directory.csv): faes-forestry, fssh-extension, fssh-islamic,
  * fssh-english, fssh-cassp, fabset-aiet, fabset-energy, admin-access,
  * admin-dsa, admin-hostel, admin-transport, admin-del and admin-planning
  * (those offices fall back to the Registrar).
@@ -35,6 +35,7 @@ export const CONTACT_UPDATES: ContactUpdate[] = [
   { kind: "chairperson", id: "faes-agronomy", name: "Prof. Dr. Abdul Ghaffar", email: "abdul.ghaffar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" },  // medium confidence
   { kind: "chairperson", id: "faes-horticulture", name: "Dr. Kashif Razzaq", email: "kashif.razzaq@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" },  // medium confidence
   { kind: "chairperson", id: "faes-soil", name: "Prof. Dr. Tanveer Ul Haq", email: "tanveer.ulhaq@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/45.json" },  // high confidence
+  { kind: "chairperson", id: "faes-ipbb", name: "Prof. Dr. Muhammad Hammad Nadeem Tahir", email: "hammad.nadeem@mnsuam.edu.pk", source: "owner confirmation 28 Nov 2026 (t129u)" }, // also Dean FA&ES; complaints reach him as chair and as dean
   { kind: "chairperson", id: "faes-ipp", name: "Prof. Dr. Muhammad Ashfaq", email: "mashfaq@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/89.json" },  // medium confidence
   { kind: "chairperson", id: "ffhs-fst", name: "Dr. Muhammad Shahbaz", email: "shahbaz.ft@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/12.json" },  // high confidence
   { kind: "chairperson", id: "ffhs-hnd", name: "Prof. Dr. Umar Farooq", email: "umar.farooq@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" },  // medium confidence

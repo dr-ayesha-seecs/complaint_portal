@@ -309,7 +309,7 @@ export async function submitComplaint(
     committeeEmail: settings.committeeEmail,
     vcEmail: settings.vcEmail,
     notifyChair: !concerns,
-    notifyDean: shouldNotifyDean(place.facultyId, place.chairEmail),
+    notifyDean: true,
     notifyVc: concerns,
   });
   const complaintForMail: ComplaintRecord = {
@@ -411,13 +411,6 @@ async function loadPlace(facultyId: string, departmentId: string): Promise<{
     departmentName: requiredText(record, "department_name"),
     chairEmail: requiredText(record, "chairperson_email"),
   };
-}
-
-function shouldNotifyDean(facultyId: string, chairEmail: string, explicit?: boolean): boolean {
-  if (explicit !== undefined) return explicit;
-  // Offices with a listed Director or PO mailbox are not copied to the Registrar.
-  if (facultyId === "admin" && !isPlaceholderEmail(chairEmail)) return false;
-  return true;
 }
 
 async function notifyStaff(
@@ -1037,7 +1030,7 @@ async function emailParties(
     committeeEmail: settings.committeeEmail,
     vcEmail: settings.vcEmail,
     notifyChair: flags?.notifyChair ?? !complaint.concernsDepartmentHead,
-    notifyDean: shouldNotifyDean(place.facultyId, place.chairEmail, flags?.notifyDean),
+    notifyDean: flags?.notifyDean ?? true,
     notifyVc: flags?.notifyVc ?? complaint.escalationLevel >= 2,
   });
   await notifyStaff(complaint, place, recipients, appUrl, escalationNote);

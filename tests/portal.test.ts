@@ -713,17 +713,6 @@ describe("offices and fallbacks", () => {
     const admin = await db.execute("SELECT dean_email FROM faculties WHERE id = 'admin'");
     expect(String(admin.rows[0]?.dean_email)).toBe("registrar@mnsuam.edu.pk");
   });
-
-  it("does not copy the Registrar when an office has a listed Director or PO mailbox", () => {
-    const list = buildRecipientList({
-      category: "scholarship",
-      chairEmail: "dfa@mnsuam.edu.pk",
-      deanEmail: "registrar@mnsuam.edu.pk",
-      notifyChair: true,
-      notifyDean: false,
-    });
-    expect(list.map((item) => item.email)).toEqual(["dfa@mnsuam.edu.pk"]);
-  });
 });
 
 describe("committee address", () => {
