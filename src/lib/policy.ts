@@ -1,6 +1,8 @@
+import { UNIVERSITY_ADDRESS } from "./university";
+
 /** Categories used in routing for bullying, discrimination and harassment files. */
 
-export const REGISTRAR_ADDRESS = "Old Shujabad Road, Multan";
+export const REGISTRAR_ADDRESS = UNIVERSITY_ADDRESS;
 export const REGISTRAR_PHONE = "061-9201541";
 export const REGISTRAR_EMAIL = "hr@mnsuam.edu.pk";
 

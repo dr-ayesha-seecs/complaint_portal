@@ -7,3 +7,6 @@ export const UNIVERSITY_SHORT = "MNSUAM";
 /** Public university website. Defaults to the new site demo, not the legacy Joomla pages. */
 export const UNIVERSITY_SITE_URL =
   process.env.NEXT_PUBLIC_UNIVERSITY_SITE_URL || "https://mnsuam.edu.pk";
+
+/** Public campus address used in the footer, privacy notice and emails. */
+export const UNIVERSITY_ADDRESS = "University Road, Multan";
