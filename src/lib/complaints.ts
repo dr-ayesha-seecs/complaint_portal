@@ -233,8 +233,8 @@ export async function submitComplaint(
         status, faculty_id, department_id, programme, semester, subject, description, desired_outcome,
         incident_date, location, respondent_name, student_name, registration_number, student_email, student_phone,
         sla_profile, escalation_level, created_at, updated_at, acknowledged_at, ack_due_at, initial_due_at, due_at, ip_hash,
-        filed_by_user_id, share_name_with_council
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+        filed_by_user_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
       args: [
         id,
         trackingNumber,
@@ -267,7 +267,6 @@ export async function submitComplaint(
         sla.dueAt,
         ipHash,
         filedBy?.id ?? null,
-        filedBy && input.shareNameWithCouncil ? 1 : 0,
       ],
     },
     {
@@ -682,7 +681,7 @@ export async function mayAccessComplaint(
   complaint: { facultyId: string; departmentId: string; category: string },
 ): Promise<boolean> {
   if (!user.active) return false;
-  if (user.role === "admin" || user.role === "student_council") return false;
+  if (user.role === "admin") return false;
   if (canAccessComplaint(user, complaint)) return true;
   return hasAssignment(user.id, complaintId);
 }
@@ -1216,25 +1215,22 @@ export type FiledComplaintSummary = {
   createdAt: string;
   dueAt: string;
   overdue: boolean;
-  /** Only when the student consented to share their name with the Council. */
   studentName: string | null;
   updates: PublicEvent[];
 };
 
 /**
- * Status summary for complaints a Student Council account filed on behalf of
- * students. Bullying, discrimination and harassment files are excluded
- * entirely: those stay with the Committee and the student tracks them with
- * their own tracking number and secret key. No student identity, contact
- * details, description, attachments, internal notes or officer names are
- * returned.
+ * Quick list of complaints a Student Council account filed on behalf of
+ * students. Bullying, discrimination and harassment files are excluded: those
+ * stay with the Committee and the VC. The full files (with complainant details)
+ * are under Dashboard → Complaints.
  */
 export async function listFiledByUser(user: SessionUser): Promise<FiledComplaintSummary[]> {
   if (!canFileOnBehalf(user)) throw new HttpError(403, "Only Student Council accounts have a filed complaints list.");
   await ensureDatabase();
   const rows = await getClient().execute({
     sql: `SELECT c.id, c.tracking_number, c.category, c.status, c.subject, c.created_at, c.due_at,
-                 c.share_name_with_council, c.is_anonymous, c.student_name,
+                 c.student_name,
                  f.name AS faculty_name, d.name AS department_name
           FROM complaints c
           JOIN faculties f ON f.id = c.faculty_id
@@ -1264,7 +1260,7 @@ export async function listFiledByUser(user: SessionUser): Promise<FiledComplaint
       createdAt: requiredText(record, "created_at"),
       dueAt,
       overdue: isOverdue(dueAt, status, now),
-      studentName: flag(record, "share_name_with_council") && !flag(record, "is_anonymous") ? text(record, "student_name") : null,
+      studentName: text(record, "student_name"),
       // Same public messages the student sees on the tracking page, without officer names.
       updates: events
         .filter((event) => event.eventType !== "assigned" && (Boolean(event.publicMessage) || Boolean(event.toStatus)))

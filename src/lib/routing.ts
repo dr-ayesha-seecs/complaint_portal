@@ -30,6 +30,14 @@ export function buildRecipientList(input: {
     list.push({ email: trimmed, role, placeholder: isPlaceholderEmail(trimmed) });
   };
 
+  if (isCommitteeCategory(input.category)) {
+    // Bullying, discrimination and harassment: only the focal person, the
+    // Committee and the Vice Chancellor. Chairpersons and deans are never told.
+    push(input.focalEmail, "harassment_focal");
+    push(input.committeeEmail, "harassment_committee");
+    push(input.vcEmail, "vice_chancellor");
+    return list;
+  }
   if (input.notifyChair) push(input.chairEmail, "chairperson");
   // Fallback: no confirmed head for this department or office yet, so the dean
   // (for offices: the Registrar) receives it even when only the head was due.
@@ -39,9 +47,5 @@ export function buildRecipientList(input: {
     push(input.deanOfficeEmail, "dean");
   }
   if (input.notifyVc) push(input.vcEmail, "vice_chancellor");
-  if (isCommitteeCategory(input.category)) {
-    push(input.focalEmail, "harassment_focal");
-    push(input.committeeEmail, "harassment_committee");
-  }
   return list;
 }

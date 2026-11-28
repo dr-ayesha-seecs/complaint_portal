@@ -192,7 +192,8 @@ export const LATER_MIGRATIONS: { id: string; statements: string[] }[] = [
     ],
   },
   {
-    // Per-complaint consent: may the Student Council see the student's name? Default no.
+    // Retired (Nov 2026 policy: complaints are not anonymous). The column stays, unused,
+    // because it is already applied to the production database.
     id: "004_council_name_consent",
     statements: [`ALTER TABLE complaints ADD COLUMN share_name_with_council INTEGER NOT NULL DEFAULT 0`],
   },

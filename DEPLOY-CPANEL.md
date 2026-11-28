@@ -89,13 +89,17 @@ To update later: rebuild, upload, extract over `~/complaints_app`, then Restart 
 - Escalation to level 2 or "head is involved" → Vice Chancellor (vc@mnsuam.edu.pk).
 - Bullying, discrimination, harassment → harassment focal person (Ms. Somiya Ambreen) and committee address.
 
-## 5. Student Council (role `student_council`)
+## 5. Who sees what (policy confirmed by the VC, Nov 2026: complaints are not anonymous)
 
-- Files complaints for students from Dashboard → "File for a student".
-- Sees only "Filed complaints": tracking number, subject, category, status, office, dates and public
-  updates of complaints **it filed**. No other complaints, no contact details, description,
-  attachments, internal notes or officer names. The student's name is shown only if the student
-  ticked the optional consent box (default hidden).
-- Bullying/discrimination/harassment complaints it files are never listed for it, and the secret
-  key is sent only to the student's email.
-- Cannot open complaint files, export, change status, add notes, or be assigned a file.
+| Role | Ordinary complaints | Bullying / discrimination / harassment | Complainant name and contacts | Can act |
+|---|---|---|---|---|
+| Vice Chancellor | all | all | yes | read, notes, assign to an officer (no status changes) |
+| Harassment focal person (Ms. Somiya Ambreen) / committee account | none | all | yes | full handling |
+| Dean | own faculty | none | yes | full handling |
+| Chairperson (HoD) / office head | own department or office | none | yes | full handling |
+| Complaints staff | own department / faculty, or all if central | none | yes | full handling |
+| Student Council | all, university-wide | none | yes | file for students, internal notes; no status, response, escalation or assignment |
+| System administrator | none | none | no | accounts and contacts only |
+
+Extra: anyone the VC assigns to a single file can open that file. Harassment-type complaints filed by
+the Student Council send the secret key only to the student's email.

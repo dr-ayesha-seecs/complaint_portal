@@ -5,7 +5,7 @@ import { getDashboard } from "@/lib/complaints";
 import { categoryLabel } from "@/lib/categories";
 import { formatDateTime } from "@/lib/format";
 import { redirect } from "next/navigation";
-import { canFileOnBehalf, canManageDirectory, canViewComplaints, canViewVisitStats } from "@/lib/rbac";
+import { canManageDirectory, canViewComplaints, canViewVisitStats } from "@/lib/rbac";
 import { VisitStats } from "@/components/VisitStats";
 import { visitStats } from "@/lib/visits";
 import { listUsers } from "@/lib/auth";
@@ -16,7 +16,6 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  if (canFileOnBehalf(user)) redirect("/dashboard/filed");
   if (!canViewComplaints(user)) {
     const [users, directory] = await Promise.all([listUsers(), listDirectory()]);
     const placeholders = directory.reduce(

@@ -206,7 +206,8 @@ describe("routing and access", () => {
     const discrimination = { facultyId: "foc", departmentId: "foc-aids", category: "discrimination" };
     expect(canAccessComplaint(central, discrimination)).toBe(false);
     expect(canAccessComplaint(focal, discrimination)).toBe(true);
-    expect(canAccessComplaint(chair, discrimination)).toBe(true);
+    expect(canAccessComplaint(chair, discrimination)).toBe(false);
+    expect(canAccessComplaint(chair, harassment)).toBe(false);
     expect(scopeClause(other).sql).toContain("department_id");
   });
 
@@ -221,7 +222,7 @@ describe("routing and access", () => {
       notifyChair: false,
       notifyVc: true,
     });
-    expect(recipients.map((item) => item.role)).toEqual(["dean", "vice_chancellor", "harassment_focal", "harassment_committee"]);
+    expect(recipients.map((item) => item.role)).toEqual(["harassment_focal", "harassment_committee", "vice_chancellor"]);
     expect(recipients.every((item) => item.placeholder)).toBe(true);
     const bullying = buildRecipientList({
       category: "bullying_ragging",
@@ -231,7 +232,7 @@ describe("routing and access", () => {
       committeeEmail: "placeholder+harassment-committee@mnsuam.invalid",
       notifyChair: true,
     });
-    expect(bullying.map((item) => item.role)).toEqual(["chairperson", "dean", "harassment_focal", "harassment_committee"]);
+    expect(bullying.map((item) => item.role)).toEqual(["harassment_focal", "harassment_committee"]);
   });
 
   it("keeps the harassment narrative out of the staff email", () => {
@@ -520,10 +521,12 @@ describe("student council", () => {
   const academic = { facultyId: "foc", departmentId: "foc-aids", category: "academic_teaching" };
   const harassment = { ...academic, category: "harassment" };
 
-  it("never opens complaint files through the staff view", () => {
-    expect(canAccessComplaint(council, academic)).toBe(false);
+  it("sees every non-harassment complaint with full details but cannot act on it", () => {
+    expect(canAccessComplaint(council, academic)).toBe(true);
+    expect(canAccessComplaint(council, { ...academic, facultyId: "fvas", departmentId: "fvas-poultry" })).toBe(true);
     expect(canAccessComplaint(council, harassment)).toBe(false);
-    expect(canViewComplaints(council)).toBe(false);
+    expect(canAccessComplaint(council, { ...academic, category: "bullying_ragging" })).toBe(false);
+    expect(canViewComplaints(council)).toBe(true);
     expect(canHandleComplaint(council)).toBe(false);
     expect(canAssignComplaint(council)).toBe(false);
     expect(canManageDirectory(council)).toBe(false);
@@ -533,7 +536,7 @@ describe("student council", () => {
     expect(canFileOnBehalf(council)).toBe(true);
     expect(canFileOnBehalf({ ...council, active: false })).toBe(false);
     expect(canReceiveAssignment("student_council")).toBe(false);
-    expect(scopeClause(council).sql).toBe("0 = 1");
+    expect(scopeClause(council).sql).toContain("NOT IN ('harassment', 'discrimination', 'bullying_ragging')");
     expect(assignmentError("student_council", null, null)).toBeNull();
     expect(assignmentError("student_council", "foc", null)).not.toBeNull();
   });
@@ -586,26 +589,28 @@ describe("student council", () => {
     expect(numbers).toContain(filed.trackingNumber);
     expect(numbers).not.toContain(confidential.trackingNumber);
     expect(numbers).not.toContain(publicFiled.trackingNumber);
-    expect(mine.find((item) => item.trackingNumber === filed.trackingNumber)?.studentName).toBeNull();
-    const consented = await submitComplaint(
-      { ...base, subject: "Council filed with name consent", shareNameWithCouncil: true },
-      [],
-      { ip: "127.0.0.44", appUrl: "http://localhost:3000", filedBy: me },
-    );
-    const withConsent = (await listFiledByUser(me)).find((item) => item.trackingNumber === consented.trackingNumber);
-    expect(withConsent?.studentName).toBe("Test Student");
-    const serialised = JSON.stringify(mine.filter((item) => item.trackingNumber !== consented.trackingNumber));
-    expect(serialised).not.toContain("Test Student");
-    expect(serialised).not.toContain("student@example.com");
-    expect(serialised).not.toContain("03001234567");
-
+    expect(mine.find((item) => item.trackingNumber === filed.trackingNumber)?.studentName).toBe("Test Student");
     expect(await listFiledByUser(other)).toHaveLength(0);
-    await expect(listComplaints(me, {})).rejects.toMatchObject({ status: 403 });
-    const row = await getClient().execute({
-      sql: "SELECT id FROM complaints WHERE tracking_number = ?",
-      args: [filed.trackingNumber],
-    });
-    await expect(getComplaintForUser(me, String(row.rows[0]?.id))).rejects.toMatchObject({ status: 404 });
+
+    // Full complaint list: every non-harassment complaint, including ones the Council did not file.
+    const listed = await listComplaints(me, { pageSize: 100 });
+    const listedNumbers = listed.items.map((item) => item.trackingNumber);
+    expect(listedNumbers).toContain(filed.trackingNumber);
+    expect(listedNumbers).toContain(publicFiled.trackingNumber);
+    expect(listedNumbers).not.toContain(confidential.trackingNumber);
+    expect(listed.items.every((item) => !["harassment", "discrimination", "bullying_ragging"].includes(item.category))).toBe(true);
+    const idOf = async (tracking: string) =>
+      String((await getClient().execute({ sql: "SELECT id FROM complaints WHERE tracking_number = ?", args: [tracking] })).rows[0]?.id);
+    const detail = await getComplaintForUser(me, await idOf(publicFiled.trackingNumber));
+    expect(detail.studentName).toBe("Test Student");
+    expect(detail.studentEmail).toBe("student@example.com");
+    await expect(getComplaintForUser(me, await idOf(confidential.trackingNumber))).rejects.toMatchObject({ status: 404 });
+
+    const { applyComplaintAction } = await import("../src/lib/complaints");
+    await applyComplaintAction(me, detail.id, { type: "note", note: "Council followed up with the student." }, "http://localhost:3000");
+    await expect(
+      applyComplaintAction(me, detail.id, { type: "status", status: "in_progress", message: "x" }, "http://localhost:3000"),
+    ).rejects.toMatchObject({ status: 403 });
 
     // A non-council session cannot tag a complaint as filed by itself.
     const staffLike: SessionUser = { ...me, role: "staff" };

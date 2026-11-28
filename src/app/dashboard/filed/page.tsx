@@ -18,9 +18,9 @@ export default async function FiledComplaintsPage() {
     <>
       <h1>Filed complaints</h1>
       <p className="muted">
-        Status of the complaints the Student Council filed for students. Student details, evidence and officers&apos; notes
-        stay confidential with the responsible office. Bullying, discrimination and harassment complaints are not listed here;
-        the student tracks them with their own key.
+        Complaints the Student Council filed for students. Open full files, with complainant details and notes, under{" "}
+        <Link href="/dashboard/complaints">Complaints</Link>. Bullying, discrimination and harassment complaints stay with the
+        harassment focal person, the Committee and the Vice Chancellor and are not listed.
       </p>
       <p>
         <Link className="btn" href="/dashboard/file">
@@ -35,7 +35,7 @@ export default async function FiledComplaintsPage() {
             <h2 style={{ marginTop: 0 }}>
               <code>{item.trackingNumber}</code> {item.subject}
             </h2>
-            <p className="muted">Student: {item.studentName ?? "name hidden (no consent to share with the Council)"}</p>
+            <p className="muted">Student: {item.studentName ?? "not recorded"}</p>
             <p>
               <StatusBadge status={item.status} /> {categoryLabel(item.category)} · {item.departmentName}, {item.facultyName}
             </p>
