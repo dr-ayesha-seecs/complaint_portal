@@ -2,7 +2,7 @@ import { categoryLabel, feedbackKindLabel } from "./categories";
 import { isCommitteeCategory } from "./policy";
 import { formatDateTime } from "./format";
 import type { FeedbackRecipientRole, RecipientRole } from "./routing";
-import { UNIVERSITY_NAME, UNIVERSITY_SHORT } from "./university";
+import { UNIVERSITY_ADDRESS, UNIVERSITY_NAME, UNIVERSITY_SHORT } from "./university";
 
 export const SYSTEM_GENERATED_FOOTER =
   "This is a system-generated email sent automatically by the MNSUAM Complaints Portal. Replies to this email go to the portal administrators.";
@@ -137,7 +137,7 @@ export function studentEmail(input: {
       "If you are in immediate danger, contact campus security or the police. This mailbox is not an emergency service.",
       "",
       UNIVERSITY_NAME,
-      "Old Shujabad Road, Multan",
+      UNIVERSITY_ADDRESS,
     ].join("\n")),
   };
 }
@@ -225,7 +225,7 @@ export function feedbackReceiptEmail(input: {
       "The head of the department or office and the Student Council have been sent a copy.",
       "",
       UNIVERSITY_NAME,
-      "Old Shujabad Road, Multan",
+      UNIVERSITY_ADDRESS,
     ].join("\n")),
   };
 }

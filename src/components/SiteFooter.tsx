@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UNIVERSITY_NAME, UNIVERSITY_SITE_URL } from "@/lib/university";
+import { UNIVERSITY_ADDRESS, UNIVERSITY_NAME, UNIVERSITY_SITE_URL } from "@/lib/university";
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
@@ -15,7 +15,7 @@ export function SiteFooter() {
         </div>
         <div>
           <h2>Contact</h2>
-          <p>Old Shujabad Road, Shershah Town, Multan, Pakistan</p>
+          <p>{UNIVERSITY_ADDRESS}</p>
           <p>
             University exchange: <a href="tel:+92619201541">061-9201541</a>
           </p>
