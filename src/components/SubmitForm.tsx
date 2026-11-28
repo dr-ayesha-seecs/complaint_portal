@@ -8,9 +8,18 @@ import { complaintSchema } from "@/lib/validation";
 
 type Org = { id: string; name: string; departments: { id: string; name: string }[] }[];
 
-type Success = { trackingNumber: string; secretKey: string; dueAt: string; emailed: boolean };
+type Success = { trackingNumber: string; secretKey: string; dueAt: string; emailed: boolean; filedOnBehalf?: boolean };
 
-export function SubmitForm({ org, turnstileSiteKey }: { org: Org; turnstileSiteKey: string }) {
+export function SubmitForm({
+  org,
+  turnstileSiteKey,
+  onBehalf = false,
+}: {
+  org: Org;
+  turnstileSiteKey: string;
+  /** Student Council filing for a student (dashboard only). */
+  onBehalf?: boolean;
+}) {
   const searchParams = useSearchParams();
   const [category, setCategory] = useState("");
   const [facultyId, setFacultyId] = useState(org[0]?.id ?? "");
@@ -88,6 +97,7 @@ export function SubmitForm({ org, turnstileSiteKey }: { org: Org; turnstileSiteK
       confirmPrivacy: form.get("confirmPrivacy") === "on",
       confirmNonRetaliation: form.get("confirmNonRetaliation") === "on",
       companyWebsite,
+      shareNameWithCouncil: onBehalf && form.get("shareNameWithCouncil") === "on",
     };
     const parsed = complaintSchema.safeParse(payload);
     if (!parsed.success) {
@@ -108,6 +118,7 @@ export function SubmitForm({ org, turnstileSiteKey }: { org: Org; turnstileSiteK
     }
     const turnstile = form.get("cf-turnstile-response");
     if (typeof turnstile === "string") body.set("turnstileToken", turnstile);
+    if (onBehalf) body.set("onBehalf", "1");
     setPending(true);
     try {
       const response = await fetch("/api/complaints", { method: "POST", body });
@@ -123,6 +134,42 @@ export function SubmitForm({ org, turnstileSiteKey }: { org: Org; turnstileSiteK
     } finally {
       setPending(false);
     }
+  }
+
+  if (success && onBehalf) {
+    return (
+      <article className="panel">
+        <h1>Complaint filed for the student</h1>
+        <div className="secret-box">
+          <p>
+            Tracking number
+            <br />
+            <code>{success.trackingNumber}</code>
+          </p>
+          {success.secretKey ? (
+            <p>
+              Secret key (give this only to the student)
+              <br />
+              <code>{success.secretKey}</code>
+            </p>
+          ) : null}
+        </div>
+        <p style={{ marginTop: "1rem" }}>
+          {success.secretKey
+            ? "The student has also been sent the tracking number and key at the email address entered. You can follow the status under Filed complaints."
+            : "This is a confidential category. The secret key was sent only to the student's email, and the complaint will not appear in your Filed complaints list. The student tracks it directly."}
+        </p>
+        <p>Target response date: {new Date(success.dueAt).toLocaleString("en-PK", { timeZone: "Asia/Karachi" })} (Pakistan time).</p>
+        <p>
+          <Link className="btn" href="/dashboard/filed">
+            Filed complaints
+          </Link>{" "}
+          <a className="btn secondary" href="/dashboard/file">
+            File another
+          </a>
+        </p>
+      </article>
+    );
   }
 
   if (success) {
@@ -162,7 +209,14 @@ export function SubmitForm({ org, turnstileSiteKey }: { org: Org; turnstileSiteK
 
   return (
     <form className="panel" onSubmit={onSubmit} noValidate method="post" action="/submit">
-      <h1>File a complaint</h1>
+      <h1>{onBehalf ? "File a complaint for a student" : "File a complaint"}</h1>
+      {onBehalf ? (
+        <p className="banner">
+          You are filing as the Student Council. Enter the student&apos;s own name, programme, email and mobile. The student
+          receives the tracking number and secret key by email. You will see only the status of non-confidential complaints
+          you filed; bullying, discrimination and harassment complaints go straight to the Committee.
+        </p>
+      ) : null}
       <p>Fields marked required must be completed.</p>
       {error ? (
         <div className="error-summary" role="alert" tabIndex={-1} ref={summaryRef}>
@@ -344,6 +398,15 @@ export function SubmitForm({ org, turnstileSiteKey }: { org: Org; turnstileSiteK
         {fieldMessage(fields, "confirmTruth")}
         {fieldMessage(fields, "confirmPrivacy")}
         {fieldMessage(fields, "confirmNonRetaliation")}
+        {onBehalf ? (
+          <label className="check">
+            <input type="checkbox" name="shareNameWithCouncil" />
+            <span>
+              Optional: the student agrees that the Student Council may see their name on its Filed complaints list. Leave unticked
+              to keep the name hidden from the Council (the responsible office still sees it).
+            </span>
+          </label>
+        ) : null}
         <div className="hp" aria-hidden="true">
           <label htmlFor="companyWebsite">Company website</label>
           <input id="companyWebsite" value={companyWebsite} onChange={(event) => setCompanyWebsite(event.target.value)} tabIndex={-1} autoComplete="off" />

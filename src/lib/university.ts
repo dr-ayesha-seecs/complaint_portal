@@ -6,4 +6,4 @@ export const UNIVERSITY_SHORT = "MNSUAM";
 
 /** Public university website. Defaults to the new site demo, not the legacy Joomla pages. */
 export const UNIVERSITY_SITE_URL =
-  process.env.NEXT_PUBLIC_UNIVERSITY_SITE_URL || "https://mnsuam-website-demo.netlify.app";
+  process.env.NEXT_PUBLIC_UNIVERSITY_SITE_URL || "https://mnsuam.edu.pk";

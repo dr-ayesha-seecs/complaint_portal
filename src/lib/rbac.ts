@@ -1,6 +1,6 @@
 import { isCommitteeCategory } from "./policy";
 
-export const ROLES = ["admin", "vice_chancellor", "dean", "chairperson", "staff", "harassment_focal"] as const;
+export const ROLES = ["admin", "vice_chancellor", "dean", "chairperson", "staff", "harassment_focal", "student_council"] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -10,6 +10,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   chairperson: "Chairperson",
   staff: "Complaints staff",
   harassment_focal: "Anti-bullying and harassment committee",
+  student_council: "Student Council",
 };
 
 export type SessionUser = {
@@ -38,7 +39,7 @@ export function assignmentError(
   departmentId: string | null,
   departmentFacultyId?: string | null,
 ): string | null {
-  if (role === "admin" || role === "vice_chancellor" || role === "harassment_focal") {
+  if (role === "admin" || role === "vice_chancellor" || role === "harassment_focal" || role === "student_council") {
     if (facultyId || departmentId) return "This role covers the whole university and is not tied to one faculty.";
     return null;
   }
@@ -73,6 +74,10 @@ export function assignmentError(
 export function canAccessComplaint(user: SessionUser, complaint: ScopedComplaint): boolean {
   if (!user.active) return false;
   if (user.role === "admin") return false;
+  // The Student Council files complaints for students. It never opens complaint
+  // files through the staff view; it sees only a status summary of the
+  // non-confidential complaints it filed itself (see listFiledByUser).
+  if (user.role === "student_council") return false;
   if (user.role === "vice_chancellor") return true;
   if (user.role === "harassment_focal") return isCommitteeCategory(complaint.category);
   if (user.role === "dean") return Boolean(user.facultyId) && user.facultyId === complaint.facultyId;
@@ -89,6 +94,7 @@ export function scopeClause(user: SessionUser, alias = "c"): { sql: string; args
   const column = (name: string) => `${alias}.${name}`;
   if (!user.active) return { sql: "0 = 1", args: [] };
   if (user.role === "admin") return { sql: "0 = 1", args: [] };
+  if (user.role === "student_council") return { sql: "0 = 1", args: [] };
   if (user.role === "vice_chancellor") return { sql: "1 = 1", args: [] };
 
   let roleScope: { sql: string; args: string[] };
@@ -126,11 +132,21 @@ export function canViewAudit(user: SessionUser): boolean {
 }
 
 export function canViewComplaints(user: SessionUser): boolean {
-  return user.active && user.role !== "admin";
+  return user.active && user.role !== "admin" && user.role !== "student_council";
 }
 
 export function canHandleComplaint(user: SessionUser): boolean {
-  return user.active && user.role !== "admin" && user.role !== "vice_chancellor";
+  return user.active && user.role !== "admin" && user.role !== "vice_chancellor" && user.role !== "student_council";
+}
+
+/** Accounts that may file complaints on behalf of students and follow their status. */
+export function canFileOnBehalf(user: SessionUser): boolean {
+  return user.active && user.role === "student_council";
+}
+
+/** Roles that may be given access to a single complaint file by the Vice Chancellor. */
+export function canReceiveAssignment(role: string): boolean {
+  return role !== "admin" && role !== "student_council";
 }
 
 export function canAssignComplaint(user: SessionUser): boolean {

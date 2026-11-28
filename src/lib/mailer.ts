@@ -50,6 +50,9 @@ async function sendSmtp(to: string, subject: string, text: string): Promise<void
     port,
     secure,
     auth: user ? { user, pass: process.env.SMTP_PASSWORD ?? "" } : undefined,
+    connectionTimeout: 20000,
+    greetingTimeout: 20000,
+    socketTimeout: 30000,
   });
   const from = process.env.SMTP_FROM?.trim();
   if (!from) throw new Error("SMTP_FROM is not set.");

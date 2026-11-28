@@ -13,6 +13,8 @@ export function buildRecipientList(input: {
   category: string;
   chairEmail?: string | null;
   deanEmail?: string | null;
+  /** Official faculty dean mailbox, copied whenever the dean is notified. */
+  deanOfficeEmail?: string | null;
   focalEmail?: string | null;
   committeeEmail?: string | null;
   vcEmail?: string | null;
@@ -29,7 +31,13 @@ export function buildRecipientList(input: {
   };
 
   if (input.notifyChair) push(input.chairEmail, "chairperson");
-  if (input.notifyDean !== false) push(input.deanEmail, "dean");
+  // Fallback: no confirmed head for this department or office yet, so the dean
+  // (for offices: the Registrar) receives it even when only the head was due.
+  const chairMissing = !input.chairEmail?.trim() || isPlaceholderEmail(input.chairEmail.trim());
+  if (input.notifyDean !== false || (input.notifyChair && chairMissing)) {
+    push(input.deanEmail, "dean");
+    push(input.deanOfficeEmail, "dean");
+  }
   if (input.notifyVc) push(input.vcEmail, "vice_chancellor");
   if (isCommitteeCategory(input.category)) {
     push(input.focalEmail, "harassment_focal");

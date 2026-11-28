@@ -44,6 +44,8 @@ export const complaintSchema = z
     confirmPrivacy: z.boolean().refine((value) => value, "Please confirm you have read the privacy notice."),
     confirmNonRetaliation: z.boolean().refine((value) => value, "Please acknowledge the non-retaliation statement."),
     companyWebsite: z.string().max(200).optional().default(""),
+    /** Student Council filings only: the student agrees the Council may see their name. Default hidden. */
+    shareNameWithCouncil: z.boolean().optional().default(false),
   })
   .superRefine((value, ctx) => {
     if (value.companyWebsite.trim() !== "") {

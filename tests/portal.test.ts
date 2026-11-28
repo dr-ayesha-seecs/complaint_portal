@@ -5,7 +5,7 @@ import { organisation, toPublicOrg } from "../src/data/organisation";
 import { staffEmail } from "../src/lib/email-templates";
 import { csvCell } from "../src/lib/csv";
 import { isPlaceholderEmail } from "../src/lib/ids";
-import { canAccessComplaint, canAssignComplaint, canHandleComplaint, canManageDirectory, canManageUsers, canViewAudit, canViewComplaints, canViewVisitStats, scopeClause, type SessionUser } from "../src/lib/rbac";
+import { assignmentError, canAccessComplaint, canAssignComplaint, canFileOnBehalf, canHandleComplaint, canManageDirectory, canManageUsers, canReceiveAssignment, canViewAudit, canViewComplaints, canViewVisitStats, scopeClause, type SessionUser } from "../src/lib/rbac";
 import { buildRecipientList } from "../src/lib/routing";
 import { addWorkingDays, computeSla, isOverdue } from "../src/lib/sla";
 import { complaintSchema } from "../src/lib/validation";
@@ -391,7 +391,7 @@ describe("complaint flow", () => {
     });
     const addresses = mail.rows.map((item) => String(item.to_address));
     expect(addresses.some((address) => address.includes("aids-chair"))).toBe(false);
-    expect(addresses.some((address) => address.includes("harassment-focal"))).toBe(true);
+    expect(addresses.some((address) => address === "somiya.ambreen@mnsuam.edu.pk")).toBe(true);
     expect(mail.rows.some((item) => String(item.body).includes("UNIQUE_HARASSMENT_NARRATIVE_TOKEN_42"))).toBe(false);
 
     const aidsChair = await insertUser({
@@ -503,6 +503,205 @@ describe("public organisation and portal visits", () => {
     await resetClient();
     await ensureDatabase();
     const migrations = await getClient().execute("SELECT id FROM schema_migrations ORDER BY id");
-    expect(migrations.rows.map((row) => String(row.id))).toEqual(["001_init", "002_page_visits"]);
+    expect(migrations.rows.map((row) => String(row.id))).toEqual(["001_init", "002_page_visits", "003_filed_by_user", "004_council_name_consent"]);
+  });
+});
+
+describe("student council", () => {
+  const council: SessionUser = {
+    id: "council-1",
+    email: "student.council@mnsuam.edu.pk",
+    name: "Student Council",
+    role: "student_council",
+    facultyId: null,
+    departmentId: null,
+    active: true,
+  };
+  const academic = { facultyId: "foc", departmentId: "foc-aids", category: "academic_teaching" };
+  const harassment = { ...academic, category: "harassment" };
+
+  it("never opens complaint files through the staff view", () => {
+    expect(canAccessComplaint(council, academic)).toBe(false);
+    expect(canAccessComplaint(council, harassment)).toBe(false);
+    expect(canViewComplaints(council)).toBe(false);
+    expect(canHandleComplaint(council)).toBe(false);
+    expect(canAssignComplaint(council)).toBe(false);
+    expect(canManageDirectory(council)).toBe(false);
+    expect(canManageUsers(council)).toBe(false);
+    expect(canViewAudit(council)).toBe(false);
+    expect(canViewVisitStats(council)).toBe(false);
+    expect(canFileOnBehalf(council)).toBe(true);
+    expect(canFileOnBehalf({ ...council, active: false })).toBe(false);
+    expect(canReceiveAssignment("student_council")).toBe(false);
+    expect(scopeClause(council).sql).toBe("0 = 1");
+    expect(assignmentError("student_council", null, null)).toBeNull();
+    expect(assignmentError("student_council", "foc", null)).not.toBeNull();
+  });
+
+  it("files for students, lists only its own non-confidential complaints, and hides harassment keys", async () => {
+    const { submitComplaint, listFiledByUser, listComplaints, getComplaintForUser } = await import("../src/lib/complaints");
+    const { insertUser } = await import("../src/lib/auth");
+    const { getClient } = await import("../src/lib/db");
+    const user = await insertUser({
+      email: "student.council@mnsuam.edu.pk",
+      name: "Student Council",
+      password: "Council_Test_2026",
+      role: "student_council",
+      facultyId: null,
+      departmentId: null,
+    });
+    const me: SessionUser = { ...council, id: user.id };
+    const other: SessionUser = { ...me, id: "someone-else" };
+
+    const filed = await submitComplaint(
+      { ...base, subject: "Council filed academic complaint" },
+      [],
+      { ip: "127.0.0.40", appUrl: "http://localhost:3000", filedBy: me },
+    );
+    expect(filed.filedOnBehalf).toBe(true);
+    expect(filed.secretKey).not.toBe("");
+
+    const confidential = await submitComplaint(
+      {
+        ...base,
+        category: "harassment",
+        harassmentType: "other",
+        registrationNumber: "2022-AI-015",
+        subject: "Council filed harassment complaint",
+        description: "COUNCIL_CONFIDENTIAL_TOKEN must never be listed for the Student Council account.",
+      },
+      [],
+      { ip: "127.0.0.41", appUrl: "http://localhost:3000", filedBy: me },
+    );
+    expect(confidential.secretKey).toBe("");
+
+    const publicFiled = await submitComplaint({ ...base, subject: "Filed by a student directly" }, [], {
+      ip: "127.0.0.42",
+      appUrl: "http://localhost:3000",
+    });
+    expect(publicFiled.filedOnBehalf).toBe(false);
+
+    const mine = await listFiledByUser(me);
+    const numbers = mine.map((item) => item.trackingNumber);
+    expect(numbers).toContain(filed.trackingNumber);
+    expect(numbers).not.toContain(confidential.trackingNumber);
+    expect(numbers).not.toContain(publicFiled.trackingNumber);
+    expect(mine.find((item) => item.trackingNumber === filed.trackingNumber)?.studentName).toBeNull();
+    const consented = await submitComplaint(
+      { ...base, subject: "Council filed with name consent", shareNameWithCouncil: true },
+      [],
+      { ip: "127.0.0.44", appUrl: "http://localhost:3000", filedBy: me },
+    );
+    const withConsent = (await listFiledByUser(me)).find((item) => item.trackingNumber === consented.trackingNumber);
+    expect(withConsent?.studentName).toBe("Test Student");
+    const serialised = JSON.stringify(mine.filter((item) => item.trackingNumber !== consented.trackingNumber));
+    expect(serialised).not.toContain("Test Student");
+    expect(serialised).not.toContain("student@example.com");
+    expect(serialised).not.toContain("03001234567");
+
+    expect(await listFiledByUser(other)).toHaveLength(0);
+    await expect(listComplaints(me, {})).rejects.toMatchObject({ status: 403 });
+    const row = await getClient().execute({
+      sql: "SELECT id FROM complaints WHERE tracking_number = ?",
+      args: [filed.trackingNumber],
+    });
+    await expect(getComplaintForUser(me, String(row.rows[0]?.id))).rejects.toMatchObject({ status: 404 });
+
+    // A non-council session cannot tag a complaint as filed by itself.
+    const staffLike: SessionUser = { ...me, role: "staff" };
+    const notCouncil = await submitComplaint({ ...base, subject: "Staff session submitting" }, [], {
+      ip: "127.0.0.43",
+      appUrl: "http://localhost:3000",
+      filedBy: staffLike,
+    });
+    expect(notCouncil.filedOnBehalf).toBe(false);
+  });
+});
+
+describe("contact sync", () => {
+  it("fills placeholder chairs and settings but never overwrites an edited address", async () => {
+    const { ensureDatabase, getClient, syncContacts } = await import("../src/lib/db");
+    await ensureDatabase();
+    const db = getClient();
+    const chair = await db.execute("SELECT chairperson_email, email_is_placeholder FROM departments WHERE id = 'faes-soil'");
+    expect(String(chair.rows[0]?.chairperson_email)).toBe("tanveer.ulhaq@mnsuam.edu.pk");
+    expect(Number(chair.rows[0]?.email_is_placeholder)).toBe(0);
+    const left = await db.execute("SELECT email_is_placeholder FROM departments WHERE id = 'faes-forestry'");
+    expect(Number(left.rows[0]?.email_is_placeholder)).toBe(1);
+    const vc = await db.execute("SELECT value FROM settings WHERE key = 'vc_notification_email'");
+    expect(String(vc.rows[0]?.value)).toBe("vc@mnsuam.edu.pk");
+
+    await db.execute("UPDATE departments SET chairperson_email = 'edited@mnsuam.edu.pk' WHERE id = 'faes-soil'");
+    await db.execute("UPDATE settings SET value = 'focal.edited@mnsuam.edu.pk' WHERE key = 'harassment_focal_email'");
+    await syncContacts();
+    const after = await db.execute("SELECT chairperson_email FROM departments WHERE id = 'faes-soil'");
+    expect(String(after.rows[0]?.chairperson_email)).toBe("edited@mnsuam.edu.pk");
+    const focal = await db.execute("SELECT value FROM settings WHERE key = 'harassment_focal_email'");
+    expect(String(focal.rows[0]?.value)).toBe("focal.edited@mnsuam.edu.pk");
+  });
+});
+
+describe("dean office mailbox copy", () => {
+  it("copies the official dean mailbox whenever the dean is notified", async () => {
+    const { deanOfficeMailbox } = await import("../src/data/contacts");
+    const list = buildRecipientList({
+      category: "academic_teaching",
+      chairEmail: "chair@mnsuam.edu.pk",
+      deanEmail: "shafqat.saeed@mnsuam.edu.pk",
+      deanOfficeEmail: deanOfficeMailbox("faes"),
+      notifyChair: true,
+    });
+    expect(list.map((item) => item.email)).toEqual([
+      "chair@mnsuam.edu.pk",
+      "shafqat.saeed@mnsuam.edu.pk",
+      "dean.faes@mnsuam.edu.pk",
+    ]);
+    expect(deanOfficeMailbox("foc")).toBeNull();
+    const noDean = buildRecipientList({
+      category: "academic_teaching",
+      deanEmail: "shafqat.saeed@mnsuam.edu.pk",
+      deanOfficeEmail: "dean.faes@mnsuam.edu.pk",
+      notifyDean: false,
+    });
+    expect(noDean).toHaveLength(0);
+  });
+
+  it("moves deans from the office mailbox to their own address", async () => {
+    const { ensureDatabase, getClient } = await import("../src/lib/db");
+    await ensureDatabase();
+    const row = await getClient().execute("SELECT dean_email FROM faculties WHERE id = 'faes'");
+    expect(String(row.rows[0]?.dean_email)).toBe("shafqat.saeed@mnsuam.edu.pk");
+    const cs = await getClient().execute("SELECT chairperson_email FROM departments WHERE id = 'foc-cs'");
+    expect(String(cs.rows[0]?.chairperson_email)).toBe("salman.qadri@mnsuam.edu.pk");
+  });
+});
+
+describe("offices and fallbacks", () => {
+  it("falls back to the dean when a department head is not known", () => {
+    const list = buildRecipientList({
+      category: "academic_teaching",
+      chairEmail: "placeholder+faes-forestry-chair@mnsuam.invalid",
+      deanEmail: "shafqat.saeed@mnsuam.edu.pk",
+      notifyChair: true,
+      notifyDean: false,
+    });
+    expect(list.filter((item) => !item.placeholder).map((item) => item.email)).toEqual(["shafqat.saeed@mnsuam.edu.pk"]);
+  });
+
+  it("adds office departments and routes them to published office mailboxes with the Registrar as fallback", async () => {
+    const { ensureDatabase, getClient } = await import("../src/lib/db");
+    await ensureDatabase();
+    const db = getClient();
+    const rows = await db.execute(
+      "SELECT id, chairperson_email FROM departments WHERE id IN ('admin-exams', 'admin-hostel', 'admin-admissions', 'faes-climate', 'admin-access')",
+    );
+    const map = Object.fromEntries(rows.rows.map((row) => [String(row.id), String(row.chairperson_email)]));
+    expect(map["admin-exams"]).toBe("controller.exams@mnsuam.edu.pk");
+    expect(map["admin-hostel"]).toBe("hallwarden@mnsuam.edu.pk");
+    expect(map["admin-admissions"]).toBe("registrar@mnsuam.edu.pk");
+    expect(map["faes-climate"]).toBe("muqarrab.ali@mnsuam.edu.pk");
+    expect(map["admin-access"]).toMatch(/\.invalid$/);
+    const admin = await db.execute("SELECT dean_email FROM faculties WHERE id = 'admin'");
+    expect(String(admin.rows[0]?.dean_email)).toBe("registrar@mnsuam.edu.pk");
   });
 });

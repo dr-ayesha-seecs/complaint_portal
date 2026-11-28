@@ -1,8 +1,10 @@
-import { createClient, type Client } from "@libsql/client";
+import { createClient as createHttpClient, type Client } from "@libsql/client/http";
 import { randomUUID } from "crypto";
 import fs from "fs";
+import { createRequire } from "module";
 import path from "path";
 import { organisation } from "@/data/organisation";
+import { CONTACT_UPDATES, SETTING_UPDATES } from "@/data/contacts";
 import { isPlaceholderEmail } from "./ids";
 import { assertPasswordStrength, hashPassword } from "./password";
 import { isRole, assignmentError, type Role } from "./rbac";
@@ -27,11 +29,19 @@ export function getClient(): Client {
     if (url.startsWith("file:")) {
       const filePath = url.slice("file:".length);
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      // Local SQLite needs the native libsql binding. Load it only here so a
+      // production server (cPanel/Passenger) talking to Turso over HTTPS never
+      // has to load a native module.
+      const localRequire = createRequire(path.join(process.cwd(), "package.json"));
+      const { createClient } = localRequire("@libsql/client") as typeof import("@libsql/client");
+      client = createClient({ url });
+    } else {
+      // libsql:// is served over HTTPS; the HTTP client is pure JavaScript.
+      client = createHttpClient({
+        url: url.replace(/^libsql:\/\//, "https://"),
+        authToken: process.env.TURSO_AUTH_TOKEN || undefined,
+      });
     }
-    client = createClient({
-      url,
-      authToken: process.env.TURSO_AUTH_TOKEN || undefined,
-    });
   }
   return client;
 }
@@ -83,17 +93,101 @@ async function initialise(): Promise<void> {
     await recordMigration("001_init");
     await seedOrganisation();
     await seedSettings();
-    await bootstrapUsers();
     await warnPlaceholders();
     applied.add("001_init");
   }
   for (const migration of LATER_MIGRATIONS) {
     if (applied.has(migration.id)) continue;
     for (const statement of migration.statements) {
-      await db.execute(statement);
+      try {
+        await db.execute(statement);
+      } catch (error) {
+        // Re-running ADD COLUMN after a partial migration is safe to skip.
+        const message = error instanceof Error ? error.message : String(error);
+        if (!/duplicate column/i.test(message)) throw error;
+      }
     }
     await recordMigration(migration.id);
   }
+  // Idempotent on every boot: fill placeholder contacts with confirmed addresses
+  // (never overwrites an address an administrator already set), then create any
+  // bootstrap accounts that do not exist yet.
+  await syncOrganisation();
+  await syncContacts();
+  await bootstrapUsers();
+}
+
+/** Add departments and offices introduced after the first seed (never removes or renames). */
+export async function syncOrganisation(): Promise<number> {
+  const db = getClient();
+  const now = new Date().toISOString();
+  let added = 0;
+  for (const item of organisation) {
+    const faculty = await db.execute({ sql: "SELECT id FROM faculties WHERE id = ?", args: [item.id] });
+    if (!faculty.rows[0]) continue;
+    for (const [index, dept] of item.departments.entries()) {
+      const result = await db.execute({
+        sql: `INSERT INTO departments
+          (id, faculty_id, code, name, name_ur, chairperson_name, chairperson_email, email_is_placeholder, sort_order, created_at, updated_at)
+          VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+        args: [dept.id, item.id, dept.code, dept.name, dept.chairpersonName, dept.chairpersonEmail,
+          isPlaceholderEmail(dept.chairpersonEmail) ? 1 : 0, index, now, now],
+      });
+      added += result.rowsAffected;
+    }
+  }
+  if (added > 0) console.info(`[mnsuam] Added ${added} new departments or offices.`);
+  return added;
+}
+
+/**
+ * Replace placeholder dean, chairperson and settings addresses with confirmed
+ * ones from src/data/contacts.ts. Rows an administrator already edited
+ * (email_is_placeholder = 0, or a non-placeholder setting) are left alone.
+ */
+export async function syncContacts(): Promise<{ faculties: number; departments: number; settings: number }> {
+  const db = getClient();
+  const now = new Date().toISOString();
+  let faculties = 0;
+  let departments = 0;
+  let settings = 0;
+  for (const item of CONTACT_UPDATES) {
+    if (isPlaceholderEmail(item.email)) continue;
+    const replaceable = [item.email, ...(item.replaces ?? [])].map((value) => value.toLowerCase());
+    const marks = replaceable.map(() => "?").join(", ");
+    if (item.kind === "dean") {
+      const result = await db.execute({
+        sql: `UPDATE faculties SET dean_name = ?, dean_email = ?, email_is_placeholder = 0, updated_at = ?
+              WHERE id = ? AND (email_is_placeholder = 1 OR lower(dean_email) IN (${marks}))
+                AND NOT (dean_name = ? AND dean_email = ?)`,
+        args: [item.name, item.email, now, item.id, ...replaceable, item.name, item.email],
+      });
+      faculties += result.rowsAffected;
+    } else {
+      const result = await db.execute({
+        sql: `UPDATE departments SET chairperson_name = ?, chairperson_email = ?, email_is_placeholder = 0, updated_at = ?
+              WHERE id = ? AND (email_is_placeholder = 1 OR lower(chairperson_email) IN (${marks}))
+                AND NOT (chairperson_name = ? AND chairperson_email = ?)`,
+        args: [item.name, item.email, now, item.id, ...replaceable, item.name, item.email],
+      });
+      departments += result.rowsAffected;
+    }
+  }
+  for (const [key, value] of Object.entries(SETTING_UPDATES)) {
+    if (!value || isPlaceholderEmail(value)) continue;
+    const current = await db.execute({ sql: "SELECT value FROM settings WHERE key = ?", args: [key] });
+    const existing = current.rows[0] ? String(current.rows[0].value) : "";
+    const isEmailKey = key.endsWith("_email");
+    const replaceable = !existing || (isEmailKey ? isPlaceholderEmail(existing) : existing === "Harassment Focal Person");
+    if (!replaceable) continue;
+    await db.execute({
+      sql: `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      args: [key, value, now],
+    });
+    settings += 1;
+  }
+  return { faculties, departments, settings };
 }
 
 async function seedOrganisation(): Promise<void> {

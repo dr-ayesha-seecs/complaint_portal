@@ -8,9 +8,19 @@ import { HttpError } from "./http";
 import { generateSecret, generateTrackingNumber, hashIp, hashSecret, isPlaceholderEmail, verifySecret } from "./ids";
 import { deliverEmail } from "./mailer";
 import { assertRateLimit } from "./rate-limit";
-import { canAccessComplaint, canAssignComplaint, canHandleComplaint, scopeClause, type SessionUser } from "./rbac";
+import {
+  canAccessComplaint,
+  canAssignComplaint,
+  canFileOnBehalf,
+  canHandleComplaint,
+  canReceiveAssignment,
+  canViewComplaints,
+  scopeClause,
+  type SessionUser,
+} from "./rbac";
 import { flag, integer, requiredText, text, type SqlRow } from "./rows";
 import { buildRecipientList } from "./routing";
+import { deanOfficeMailbox } from "@/data/contacts";
 import { harassmentSettings } from "./settings";
 import {
   appealDecisionDue,
@@ -145,8 +155,8 @@ function blankToNull(value: string | undefined): string | null {
 export async function submitComplaint(
   raw: unknown,
   files: { filename: string; bytes: Uint8Array }[],
-  ctx: { ip: string; appUrl: string; turnstileToken?: string },
-): Promise<{ trackingNumber: string; secretKey: string; dueAt: string; emailed: boolean }> {
+  ctx: { ip: string; appUrl: string; turnstileToken?: string; filedBy?: SessionUser | null },
+): Promise<{ trackingNumber: string; secretKey: string; dueAt: string; emailed: boolean; filedOnBehalf: boolean }> {
   await ensureDatabase();
   await verifyTurnstile(ctx.turnstileToken, ctx.ip);
   const parsed = complaintSchema.safeParse(raw);
@@ -187,7 +197,11 @@ export async function submitComplaint(
   }
 
   const ipHash = hashIp(ctx.ip);
-  await assertRateLimit(`submit:${ipHash ?? ctx.ip}`, 8, 60 * 60 * 1000);
+  // Only Student Council accounts record who filed a complaint. Any other
+  // signed-in session submitting through the public form is treated as public.
+  const filedBy = ctx.filedBy && canFileOnBehalf(ctx.filedBy) ? ctx.filedBy : null;
+  if (filedBy) await assertRateLimit(`submit-council:${filedBy.id}`, 60, 60 * 60 * 1000);
+  else await assertRateLimit(`submit:${ipHash ?? ctx.ip}`, 8, 60 * 60 * 1000);
   if (files.length > MAX_ATTACHMENTS) throw new HttpError(400, "You can attach up to 2 files.");
   const storedFiles = files.map((file) => {
     const checked = inspectFile(file.filename, file.bytes);
@@ -218,8 +232,9 @@ export async function submitComplaint(
         id, tracking_number, secret_key_hash, category, harassment_type, is_anonymous, concerns_department_head,
         status, faculty_id, department_id, programme, semester, subject, description, desired_outcome,
         incident_date, location, respondent_name, student_name, registration_number, student_email, student_phone,
-        sla_profile, escalation_level, created_at, updated_at, acknowledged_at, ack_due_at, initial_due_at, due_at, ip_hash
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+        sla_profile, escalation_level, created_at, updated_at, acknowledged_at, ack_due_at, initial_due_at, due_at, ip_hash,
+        filed_by_user_id, share_name_with_council
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
       args: [
         id,
         trackingNumber,
@@ -251,6 +266,8 @@ export async function submitComplaint(
         sla.dueAt,
         sla.dueAt,
         ipHash,
+        filedBy?.id ?? null,
+        filedBy && input.shareNameWithCouncil ? 1 : 0,
       ],
     },
     {
@@ -275,7 +292,8 @@ export async function submitComplaint(
   }
   await getClient().batch(statements, "write");
   await audit({
-    action: "complaint_created",
+    actorId: filedBy?.id ?? null,
+    action: filedBy ? "complaint_filed_on_behalf" : "complaint_created",
     entity: "complaint",
     entityId: id,
     ipHash,
@@ -287,6 +305,7 @@ export async function submitComplaint(
     category: input.category,
     chairEmail: place.chairEmail,
     deanEmail: place.deanEmail,
+    deanOfficeEmail: deanOfficeMailbox(place.facultyId),
     focalEmail: settings.focalEmail,
     committeeEmail: settings.committeeEmail,
     vcEmail: settings.vcEmail,
@@ -341,7 +360,17 @@ export async function submitComplaint(
     const result = await deliverEmail({ to: identity.email, subject: message.subject, text: message.text, complaintId: id });
     emailed = result === "sent" || result === "logged";
   }
-  return { trackingNumber, secretKey, dueAt: sla.dueAt, emailed };
+  // Bullying, discrimination and harassment files filed by the Student Council:
+  // the secret key goes only to the student's own email, so the Council cannot
+  // open the confidential file through the tracking page.
+  const hideKey = Boolean(filedBy) && isCommitteeCategory(input.category);
+  return {
+    trackingNumber,
+    secretKey: hideKey ? "" : secretKey,
+    dueAt: sla.dueAt,
+    emailed,
+    filedOnBehalf: Boolean(filedBy),
+  };
 }
 
 async function uniqueTracking(now: Date): Promise<string> {
@@ -545,6 +574,7 @@ export async function listComplaints(
   user: SessionUser,
   filters: ComplaintFilters,
 ): Promise<{ items: ComplaintListItem[]; total: number; page: number; pageSize: number }> {
+  if (!canViewComplaints(user)) throw new HttpError(403, "This account cannot view complaint files.");
   await ensureDatabase();
   const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 20));
   const page = Math.max(1, filters.page ?? 1);
@@ -652,7 +682,7 @@ export async function mayAccessComplaint(
   complaint: { facultyId: string; departmentId: string; category: string },
 ): Promise<boolean> {
   if (!user.active) return false;
-  if (user.role === "admin") return false;
+  if (user.role === "admin" || user.role === "student_council") return false;
   if (canAccessComplaint(user, complaint)) return true;
   return hasAssignment(user.id, complaintId);
 }
@@ -680,7 +710,7 @@ export async function listAssignableUsers(user: SessionUser): Promise<{ id: stri
   if (!canAssignComplaint(user)) throw new HttpError(403, "Only the Vice Chancellor can assign complaints.");
   await ensureDatabase();
   const rows = await getClient().execute(
-    "SELECT id, name, email, role FROM users WHERE active = 1 AND role != 'admin' ORDER BY name",
+    "SELECT id, name, email, role FROM users WHERE active = 1 AND role NOT IN ('admin', 'student_council') ORDER BY name",
   );
   return rows.rows.map((row) => {
     const record = row as SqlRow;
@@ -704,7 +734,9 @@ export async function assignComplaint(user: SessionUser, complaintId: string, as
   const assigneeName = String((row.rows[0] as SqlRow).name || "");
   const active = Number((row.rows[0] as SqlRow).active ?? 0) === 1;
   if (!active) throw new HttpError(400, "That account is not active.");
-  if (assigneeRole === "admin") throw new HttpError(400, "System administrators do not receive access to complaint files.");
+  if (!canReceiveAssignment(assigneeRole)) {
+    throw new HttpError(400, "System administrators and the Student Council do not receive access to complaint files.");
+  }
   const now = new Date().toISOString();
   try {
     await getClient().execute({
@@ -994,6 +1026,7 @@ async function emailParties(
     category: complaint.category,
     chairEmail: place.chairEmail,
     deanEmail: place.deanEmail,
+    deanOfficeEmail: deanOfficeMailbox(place.facultyId),
     focalEmail: settings.focalEmail,
     committeeEmail: settings.committeeEmail,
     vcEmail: settings.vcEmail,
@@ -1171,4 +1204,72 @@ export function escalationLabel(level: number): string {
   if (level >= 2) return "Vice Chancellor";
   if (level === 1) return "Dean";
   return "Department";
+}
+
+export type FiledComplaintSummary = {
+  trackingNumber: string;
+  category: string;
+  status: string;
+  subject: string;
+  facultyName: string;
+  departmentName: string;
+  createdAt: string;
+  dueAt: string;
+  overdue: boolean;
+  /** Only when the student consented to share their name with the Council. */
+  studentName: string | null;
+  updates: PublicEvent[];
+};
+
+/**
+ * Status summary for complaints a Student Council account filed on behalf of
+ * students. Bullying, discrimination and harassment files are excluded
+ * entirely: those stay with the Committee and the student tracks them with
+ * their own tracking number and secret key. No student identity, contact
+ * details, description, attachments, internal notes or officer names are
+ * returned.
+ */
+export async function listFiledByUser(user: SessionUser): Promise<FiledComplaintSummary[]> {
+  if (!canFileOnBehalf(user)) throw new HttpError(403, "Only Student Council accounts have a filed complaints list.");
+  await ensureDatabase();
+  const rows = await getClient().execute({
+    sql: `SELECT c.id, c.tracking_number, c.category, c.status, c.subject, c.created_at, c.due_at,
+                 c.share_name_with_council, c.is_anonymous, c.student_name,
+                 f.name AS faculty_name, d.name AS department_name
+          FROM complaints c
+          JOIN faculties f ON f.id = c.faculty_id
+          JOIN departments d ON d.id = c.department_id
+          WHERE c.filed_by_user_id = ?
+            AND c.category NOT IN ('harassment', 'discrimination', 'bullying_ragging')
+          ORDER BY c.created_at DESC
+          LIMIT 500`,
+    args: [user.id],
+  });
+  const now = new Date();
+  const out: FiledComplaintSummary[] = [];
+  for (const row of rows.rows) {
+    const record = row as SqlRow;
+    const category = requiredText(record, "category");
+    if (isCommitteeCategory(category)) continue;
+    const status = requiredText(record, "status");
+    const dueAt = requiredText(record, "due_at");
+    const events = await listEvents(requiredText(record, "id"));
+    out.push({
+      trackingNumber: requiredText(record, "tracking_number"),
+      category,
+      status,
+      subject: requiredText(record, "subject"),
+      facultyName: requiredText(record, "faculty_name"),
+      departmentName: requiredText(record, "department_name"),
+      createdAt: requiredText(record, "created_at"),
+      dueAt,
+      overdue: isOverdue(dueAt, status, now),
+      studentName: flag(record, "share_name_with_council") && !flag(record, "is_anonymous") ? text(record, "student_name") : null,
+      // Same public messages the student sees on the tracking page, without officer names.
+      updates: events
+        .filter((event) => event.eventType !== "assigned" && (Boolean(event.publicMessage) || Boolean(event.toStatus)))
+        .map((event) => ({ ...event, actorName: null })),
+    });
+  }
+  return out;
 }
