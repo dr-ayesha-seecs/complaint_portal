@@ -30,4 +30,5 @@ export const getCachedPublicOrganisation = unstable_cache(
 export function revalidatePublicOrganisation(): void {
   revalidateTag(PUBLIC_ORG_TAG);
   revalidatePath("/submit");
+  revalidatePath("/feedback");
 }

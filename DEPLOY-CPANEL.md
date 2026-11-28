@@ -71,7 +71,7 @@ To update later: rebuild, upload, extract over `~/complaints_app`, then Restart 
 ## 3. What happens on first boot
 
 `ensureDatabase()` is idempotent and runs on each cold start:
-- applies pending migrations (`003_filed_by_user`, `004_council_name_consent` are already applied to `complaint-portal`);
+- applies pending migrations (`003_filed_by_user`, `004_council_name_consent` are already applied to `complaint-portal`; `005_feedback` is new and adds only the `feedback` and `feedback_replies` tables, see section 6);
 - `syncOrganisation()` adds new departments and offices (including Public Relations, Graduate
   Studies, BIAEC, External Linkages and Planning & Development);
 - `syncContacts()` fills placeholder dean, chairperson, office and harassment-focal addresses from
@@ -106,3 +106,26 @@ To update later: rebuild, upload, extract over `~/complaints_app`, then Restart 
 
 Extra: anyone the VC assigns to a single file can open that file. Harassment-type complaints filed by
 the Student Council send the secret key only to the student's email.
+
+## 6. Feedback (suggestions, appreciation, course and facilities feedback)
+
+Feedback is separate from complaints: public form at `/feedback`, reference numbers `FB-<year>-XXXXXXXX`,
+checked at `/feedback/track` with the reference and a secret key. Name, programme, semester, email and
+mobile are required (not anonymous). Types: Suggestion, Appreciation, Course or teaching feedback,
+Facilities or services feedback, General.
+
+- **Email:** the head of the department or office plus `student.council@mnsuam.edu.pk` (override with
+  `STUDENT_COUNCIL_EMAIL`). No escalation, no deadline, no Registrar, Dean or VC copy. Only while a department
+  or office has no confirmed head address does it fall back to the dean (the Registrar for offices). The sender
+  gets a receipt with the key, and an email when a head replies. Same From, Reply-To and system-generated footer.
+- **Dashboards:** a separate **Feedback** tab. Heads (dean, chairperson, complaints staff) see their own unit and
+  can acknowledge and reply (a reply also acknowledges and is shown to the sender). The Student Council and the
+  Vice Chancellor see all feedback, read-only. System administrators and the harassment committee account see none.
+- **Database:** migration `005_feedback` creates `feedback` and `feedback_replies` (plus indexes), using
+  `CREATE ... IF NOT EXISTS` only. It is applied automatically on the first cold start of the new build. To create
+  the tables before deploying, run it on its own (idempotent, dry run by default):
+
+  ```
+  TURSO_DATABASE_URL=libsql://... TURSO_AUTH_TOKEN=... npx tsx scripts/migrate-feedback.ts          # preview
+  TURSO_DATABASE_URL=libsql://... TURSO_AUTH_TOKEN=... npx tsx scripts/migrate-feedback.ts --apply  # create
+  ```

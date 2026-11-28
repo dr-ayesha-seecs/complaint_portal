@@ -47,6 +47,10 @@ Deans and chairpersons do see bullying, discrimination and harassment files in t
 
 Passwords are hashed with bcrypt. Sessions last 8 hours in an httpOnly cookie. Mutating requests must come from the same site. Inputs are checked with Zod. Complaint submission, tracking, appeals, and sign-in are rate limited. A hidden honeypot field drops obvious spam. If `TURNSTILE_SECRET_KEY` is set, Cloudflare Turnstile is required as well. Staff views and changes are written to an audit log. IP addresses on complaints are stored only as a hash.
 
+## Feedback
+
+Besides complaints, students can send feedback (suggestion, appreciation, course or teaching feedback, facilities or services feedback, general) at `/feedback`. It is named, never escalated, has no deadline, and uses `FB-` reference numbers. It goes to the head of the department or office and the Student Council. Heads see their own unit and can acknowledge and reply; the Student Council and the Vice Chancellor see all feedback; administrators see none. See `DEPLOY-CPANEL.md` section 6 for the database migration.
+
 ## Department and dean emails
 
 Seed data is in `src/data/organisation.ts`. It follows the faculties and departments published by MNSUAM (prospectus and faculty pages), including Faculty of Computing and the Department of Artificial Intelligence and Data Science. The six academic faculties are seeded with official dean office addresses (`dean.faes@`, `dean.ffhs@`, `dean.fssh@`, `dean.fvas@`, `dean.fabset@`, and `dean.foc@mnsuam.edu.pk`). Department chair emails, University Administration, and harassment contacts remain placeholders on the reserved `.invalid` domain, for example `placeholder+foc-aids-chair@mnsuam.invalid`. The chairperson name for the Department of Artificial Intelligence and Data Science is set to Prof. Dr. Ayesha Hakim because she is the named owner of this portal. Other office-holder names are left as “Office of the Dean” or “Office of the Chairperson” so the file does not invent people. Confirm names before you announce the portal.

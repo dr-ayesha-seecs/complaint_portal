@@ -133,3 +133,26 @@ export function statusLabel(status: string): string {
 export function isOpenStatus(status: string): boolean {
   return (OPEN_STATUSES as string[]).includes(status);
 }
+
+/** Feedback is separate from complaints: no escalation, no deadlines, no confidential categories. */
+export const FEEDBACK_KINDS = [
+  { id: "suggestion", en: "Suggestion", hint: "An idea to improve something at the university." },
+  { id: "appreciation", en: "Appreciation", hint: "Thank a teacher, office or team for good work." },
+  { id: "course_teaching", en: "Course or teaching feedback", hint: "About a course, a class, or how it is taught." },
+  { id: "facilities_services", en: "Facilities or services feedback", hint: "About buildings, labs, library, hostels, transport or an office's service." },
+  { id: "general", en: "General", hint: "Anything else you would like to tell us." },
+] as const;
+
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number]["id"];
+export const FEEDBACK_KIND_IDS = FEEDBACK_KINDS.map((item) => item.id) as [FeedbackKind, ...FeedbackKind[]];
+
+export function feedbackKindLabel(id: string): string {
+  return FEEDBACK_KINDS.find((item) => item.id === id)?.en ?? id;
+}
+
+export const FEEDBACK_STATUSES = ["new", "acknowledged"] as const;
+export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
+
+export function feedbackStatusLabel(status: string): string {
+  return status === "acknowledged" ? "Acknowledged" : "New";
+}

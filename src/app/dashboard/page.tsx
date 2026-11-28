@@ -5,7 +5,8 @@ import { getDashboard } from "@/lib/complaints";
 import { categoryLabel } from "@/lib/categories";
 import { formatDateTime } from "@/lib/format";
 import { redirect } from "next/navigation";
-import { canManageDirectory, canViewComplaints, canViewVisitStats } from "@/lib/rbac";
+import { canManageDirectory, canViewComplaints, canViewFeedback, canViewVisitStats } from "@/lib/rbac";
+import { feedbackSummary } from "@/lib/feedback";
 import { VisitStats } from "@/components/VisitStats";
 import { visitStats } from "@/lib/visits";
 import { listUsers } from "@/lib/auth";
@@ -55,6 +56,7 @@ export default async function DashboardPage() {
     );
   }
   const data = await getDashboard(user);
+  const feedback = canViewFeedback(user) ? await feedbackSummary(user) : null;
   const maxCategory = Math.max(1, ...data.byCategory.map((item) => item.count));
   return (
     <>
@@ -85,6 +87,23 @@ export default async function DashboardPage() {
           <strong>{data.byCategory.length}</strong>
         </article>
       </section>
+      {feedback ? (
+        <section className="stat-grid">
+          <article className="card stat">
+            <span className="muted">Feedback received</span>
+            <strong>{feedback.total}</strong>
+          </article>
+          <article className="card stat">
+            <span className="muted">Feedback not yet acknowledged</span>
+            <strong>{feedback.newCount}</strong>
+          </article>
+          <p style={{ alignSelf: "center" }}>
+            <Link className="btn secondary" href="/dashboard/feedback">
+              Open feedback
+            </Link>
+          </p>
+        </section>
+      ) : null}
       <div className="grid-2">
         <section className="card">
           <h2>By category</h2>

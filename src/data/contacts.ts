@@ -98,3 +98,12 @@ export const SETTING_UPDATES: Record<string, string> = {
   // Owner decision 28 Nov 2026: Ms. Somiya Ambreen also receives committee notices.
   harassment_committee_email: "somiya.ambreen@mnsuam.edu.pk",
 };
+
+/**
+ * The Student Council mailbox copied on every feedback message. Override with
+ * STUDENT_COUNCIL_EMAIL if the mailbox ever changes. The Student Council *login*
+ * is a separate account (role student_council) that sees all feedback.
+ */
+export function studentCouncilEmail(): string {
+  return process.env.STUDENT_COUNCIL_EMAIL?.trim() || "student.council@mnsuam.edu.pk";
+}

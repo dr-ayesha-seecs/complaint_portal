@@ -384,7 +384,7 @@ async function uniqueTracking(now: Date): Promise<string> {
   throw new HttpError(500, "Could not allocate a tracking number. Please try again.");
 }
 
-async function loadPlace(facultyId: string, departmentId: string): Promise<{
+export async function loadPlace(facultyId: string, departmentId: string): Promise<{
   facultyId: string;
   facultyName: string;
   deanEmail: string;

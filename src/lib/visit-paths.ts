@@ -1,4 +1,4 @@
-export const PUBLIC_VISIT_PATHS = ["/", "/submit", "/track", "/procedure", "/privacy"] as const;
+export const PUBLIC_VISIT_PATHS = ["/", "/submit", "/feedback", "/track", "/procedure", "/privacy"] as const;
 export type PublicVisitPath = (typeof PUBLIC_VISIT_PATHS)[number];
 
 export function isPublicVisitPath(value: string): value is PublicVisitPath {

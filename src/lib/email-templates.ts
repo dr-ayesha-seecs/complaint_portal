@@ -1,7 +1,7 @@
-import { categoryLabel } from "./categories";
+import { categoryLabel, feedbackKindLabel } from "./categories";
 import { isCommitteeCategory } from "./policy";
 import { formatDateTime } from "./format";
-import type { RecipientRole } from "./routing";
+import type { FeedbackRecipientRole, RecipientRole } from "./routing";
 import { UNIVERSITY_NAME, UNIVERSITY_SHORT } from "./university";
 
 export const SYSTEM_GENERATED_FOOTER =
@@ -157,6 +157,92 @@ export function studentUpdateEmail(input: {
       input.message,
       "",
       `Track the complaint with your tracking number and secret key: ${input.appUrl}/track`,
+      "",
+      UNIVERSITY_NAME,
+    ].join("\n")),
+  };
+}
+
+const FEEDBACK_ROLE_LINE: Record<FeedbackRecipientRole, string> = {
+  head: "You are receiving this because you are recorded as the head of the department or office this feedback is about.",
+  dean: "You are receiving this because no head of department or office is recorded yet, so it was sent to the dean (or the Registrar for offices).",
+  student_council: "You are receiving this copy as the Student Council.",
+};
+
+/** Feedback notice for the head and the Student Council. No escalation, no deadline. */
+export function feedbackStaffEmail(input: {
+  role: FeedbackRecipientRole;
+  trackingNumber: string;
+  kind: string;
+  subject: string;
+  message: string;
+  departmentName: string;
+  facultyName: string;
+  appUrl: string;
+}): { subject: string; text: string } {
+  const excerpt = input.message.length > 500 ? `${input.message.slice(0, 500)}…` : input.message;
+  return {
+    subject: `Student feedback ${input.trackingNumber} — ${feedbackKindLabel(input.kind)}`,
+    text: withSystemFooter([
+      FEEDBACK_ROLE_LINE[input.role],
+      "",
+      `Reference: ${input.trackingNumber}`,
+      `Type: ${feedbackKindLabel(input.kind)}`,
+      `Faculty: ${input.facultyName}`,
+      `Department or office: ${input.departmentName}`,
+      `Subject: ${input.subject}`,
+      "",
+      excerpt,
+      "",
+      "This is feedback, not a complaint. There is no deadline or escalation. Heads can acknowledge it and add a reply after signing in. The sender's name and contact details are visible there.",
+      `Sign in: ${input.appUrl}/login`,
+      `Feedback list: ${input.appUrl}/dashboard/feedback`,
+      "",
+      UNIVERSITY_NAME,
+      "Students Complaints and Feedback Portal",
+    ].join("\n")),
+  };
+}
+
+export function feedbackReceiptEmail(input: {
+  trackingNumber: string;
+  secretKey: string;
+  kind: string;
+  appUrl: string;
+}): { subject: string; text: string } {
+  return {
+    subject: `${UNIVERSITY_SHORT} feedback received — ${input.trackingNumber}`,
+    text: withSystemFooter([
+      `Thank you. Your feedback has been received by ${UNIVERSITY_NAME}.`,
+      "",
+      `Reference: ${input.trackingNumber}`,
+      `Secret key: ${input.secretKey}`,
+      "",
+      "Keep both. You can use them to see when the department or office has acknowledged your feedback and read any reply.",
+      `Check it at: ${input.appUrl}/feedback/track`,
+      "",
+      `Type: ${feedbackKindLabel(input.kind)}`,
+      "The head of the department or office and the Student Council have been sent a copy.",
+      "",
+      UNIVERSITY_NAME,
+      "Old Shujabad Road, Multan",
+    ].join("\n")),
+  };
+}
+
+export function feedbackReplyEmail(input: {
+  trackingNumber: string;
+  message: string;
+  appUrl: string;
+}): { subject: string; text: string } {
+  return {
+    subject: `Reply to your feedback ${input.trackingNumber}`,
+    text: withSystemFooter([
+      `There is a reply to your feedback ${input.trackingNumber}.`,
+      "",
+      input.message,
+      "",
+      `You can also read it with your reference and secret key: ${input.appUrl}/feedback/track`,
       "",
       UNIVERSITY_NAME,
     ].join("\n")),
