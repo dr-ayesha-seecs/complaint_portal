@@ -675,7 +675,7 @@ describe("dean office mailbox copy", () => {
     const { ensureDatabase, getClient } = await import("../src/lib/db");
     await ensureDatabase();
     const row = await getClient().execute("SELECT dean_email FROM faculties WHERE id = 'faes'");
-    expect(String(row.rows[0]?.dean_email)).toBe("shafqat.saeed@mnsuam.edu.pk");
+    expect(String(row.rows[0]?.dean_email)).toBe("hammad.nadeem@mnsuam.edu.pk");
     const cs = await getClient().execute("SELECT chairperson_email FROM departments WHERE id = 'foc-cs'");
     expect(String(cs.rows[0]?.chairperson_email)).toBe("salman.qadri@mnsuam.edu.pk");
   });
