@@ -1,9 +1,23 @@
 #!/usr/bin/env node
 // Check the portal's SMTP settings from the server (cPanel Terminal, inside the app root,
-// after "source" of the app's virtualenv or with the same env vars exported).
+// or via Setup Node.js App > Run JS script "smtp-check"). Reads .env.production from the app root.
 //   node smtp-check.cjs            -> login check only (nodemailer verify), sends nothing
 //   node smtp-check.cjs --send     -> also sends ONE test message to SMTP_USER itself
 // Never prints the password.
+const fs = require("fs");
+const path = require("path");
+// Load .env.production from the app root (as Next does) without overriding real env vars.
+for (const name of [".env.production", ".env"]) {
+  const file = path.join(__dirname, name);
+  if (!fs.existsSync(file)) continue;
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+    if (!m || process.env[m[1]] !== undefined) continue;
+    let v = m[2];
+    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) v = v.slice(1, -1);
+    process.env[m[1]] = v;
+  }
+}
 const nodemailer = require("nodemailer");
 
 const host = process.env.SMTP_HOST;
