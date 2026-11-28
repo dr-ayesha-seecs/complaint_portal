@@ -126,7 +126,7 @@ export const organisation: FacultySeed[] = [
     "Faculty of Computing",
     [
       department("foc", "cs", "Department of Computer Science"),
-      department("foc", "it", "Department of Information Technology"),
+      department("foc", "it", "Department of Information and Emerging Technologies"),
       department(
         "foc",
         "aids",
@@ -159,6 +159,7 @@ export const organisation: FacultySeed[] = [
       department("admin", "biaec", "Business Incubation and Agricultural Entrepreneurship Centre"),
       department("admin", "del", "Directorate External Linkages"),
       department("admin", "planning", "Directorate of Planning & Development"),
+      department("admin", "oric", "Office of Research, Innovation and Commercialization"),
     ],
     "University Administration",
   ),

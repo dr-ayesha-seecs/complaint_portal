@@ -74,6 +74,7 @@ export const CONTACT_UPDATES: ContactUpdate[] = [
   { kind: "chairperson", id: "admin-prp", name: "Riaz Ahmad, Deputy Registrar (PRP)", email: "pro@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/public-relations-and-publications-prp/staff/" },
   { kind: "chairperson", id: "admin-dgs", name: "Dr. Rao Muhammad Ikram, Director Graduate Studies", email: "rao.ikram@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/directorate-of-graduate-studies/staff-members/" },
   { kind: "chairperson", id: "admin-biaec", name: "Prof. Dr. Mubashir Mehdi, Director BIAEC", email: "mubashir.mehdi@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/office-of-biaec/staff-members/" },
+  { kind: "chairperson", id: "admin-oric", name: "Prof. Dr. Mubashir Mehdi, Director ORIC", email: "mubashir.mehdi@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/research/office-of-research-innovation-and-commercialization-oric/staff-members/" },
   { kind: "chairperson", id: "foc-cs", name: "Prof. Dr. Salman Qadri", email: "salman.qadri@mnsuam.edu.pk", source: "owner confirmation 28 Nov 2026" }, // owner confirmed
   { kind: "chairperson", id: "fssh-statistics", name: "Dr. Sarfraz Hashim", email: "sarfraz.hashim@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/52.json" }, // owner named HoD; email from live FIS
 ];

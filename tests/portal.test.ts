@@ -698,9 +698,10 @@ describe("offices and fallbacks", () => {
     await ensureDatabase();
     const db = getClient();
     const rows = await db.execute(
-      "SELECT id, chairperson_email FROM departments WHERE id IN ('admin-exams', 'admin-hostel', 'admin-admissions', 'faes-climate', 'admin-access', 'admin-finaid', 'admin-sports', 'admin-its', 'admin-prp')",
+      "SELECT id, name, chairperson_email FROM departments WHERE id IN ('admin-exams', 'admin-hostel', 'admin-admissions', 'faes-climate', 'admin-access', 'admin-finaid', 'admin-sports', 'admin-its', 'admin-prp', 'admin-oric', 'foc-it')",
     );
     const map = Object.fromEntries(rows.rows.map((row) => [String(row.id), String(row.chairperson_email)]));
+    const names = Object.fromEntries(rows.rows.map((row) => [String(row.id), String(row.name)]));
     expect(map["admin-exams"]).toBe("controller.exams@mnsuam.edu.pk");
     expect(map["admin-hostel"]).toMatch(/\.invalid$/);
     expect(map["admin-admissions"]).toBe("registrar@mnsuam.edu.pk");
