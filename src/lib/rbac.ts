@@ -165,3 +165,51 @@ export function canAssignComplaint(user: SessionUser): boolean {
 export function canViewVisitStats(user: SessionUser): boolean {
   return user.active && (user.role === "admin" || user.role === "vice_chancellor");
 }
+
+/**
+ * Feedback (suggestions, appreciation, course and facilities feedback) is not confidential.
+ * Heads see the feedback for their own faculty or department. The Student Council and the
+ * Vice Chancellor see all of it. The harassment committee account and system administrators
+ * do not see feedback content.
+ */
+export type ScopedFeedback = { facultyId: string; departmentId: string };
+
+export function canViewFeedback(user: SessionUser): boolean {
+  return user.active && user.role !== "admin" && user.role !== "harassment_focal";
+}
+
+/** Heads (deans, chairpersons and complaints staff) acknowledge feedback and reply to it. */
+export function canRespondToFeedback(user: SessionUser): boolean {
+  return user.active && (user.role === "dean" || user.role === "chairperson" || user.role === "staff");
+}
+
+export function canAccessFeedback(user: SessionUser, feedback: ScopedFeedback): boolean {
+  if (!canViewFeedback(user)) return false;
+  if (user.role === "vice_chancellor" || user.role === "student_council") return true;
+  if (user.role === "dean") return Boolean(user.facultyId) && user.facultyId === feedback.facultyId;
+  if (user.role === "chairperson") return Boolean(user.departmentId) && user.departmentId === feedback.departmentId;
+  if (user.role === "staff") {
+    if (user.departmentId) return user.departmentId === feedback.departmentId;
+    if (user.facultyId) return user.facultyId === feedback.facultyId;
+    return true;
+  }
+  return false;
+}
+
+export function feedbackScopeClause(user: SessionUser, alias = "fb"): { sql: string; args: string[] } {
+  const column = (name: string) => `${alias}.${name}`;
+  if (!canViewFeedback(user)) return { sql: "0 = 1", args: [] };
+  if (user.role === "vice_chancellor" || user.role === "student_council") return { sql: "1 = 1", args: [] };
+  if (user.role === "dean") {
+    return user.facultyId ? { sql: `${column("faculty_id")} = ?`, args: [user.facultyId] } : { sql: "0 = 1", args: [] };
+  }
+  if (user.role === "chairperson") {
+    return user.departmentId ? { sql: `${column("department_id")} = ?`, args: [user.departmentId] } : { sql: "0 = 1", args: [] };
+  }
+  if (user.role === "staff") {
+    if (user.departmentId) return { sql: `${column("department_id")} = ?`, args: [user.departmentId] };
+    if (user.facultyId) return { sql: `${column("faculty_id")} = ?`, args: [user.facultyId] };
+    return { sql: "1 = 1", args: [] };
+  }
+  return { sql: "0 = 1", args: [] };
+}

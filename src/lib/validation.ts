@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CATEGORY_IDS, SEMESTERS } from "./categories";
+import { CATEGORY_IDS, FEEDBACK_KIND_IDS, SEMESTERS } from "./categories";
 import { todayKarachi } from "./sla";
 
 export function isPakistanMobile(input: string): boolean {
@@ -122,3 +122,45 @@ export function fieldErrorsFromZod(error: z.ZodError): Record<string, string[]> 
   }
   return out;
 }
+
+/**
+ * Feedback form. Like complaints, feedback is never anonymous: the name, programme,
+ * semester, email and mobile number are all required.
+ */
+export const feedbackSchema = z.object({
+  kind: z.enum(FEEDBACK_KIND_IDS, { errorMap: () => ({ message: "Choose the type of feedback." }) }),
+  facultyId: z.string().trim().min(1, "Choose a faculty.").max(80),
+  departmentId: z.string().trim().min(1, "Choose a department.").max(80),
+  studentName: z.string().trim().min(3, "Enter your full name.").max(160),
+  programme: z.string().trim().min(2, "Enter your programme.").max(160),
+  semester: z.enum(SEMESTERS, { errorMap: () => ({ message: "Choose your semester." }) }),
+  registrationNumber: optionalText(40),
+  studentEmail: z
+    .string()
+    .trim()
+    .max(160)
+    .refine((value) => isEmailAddress(value.toLowerCase()), "Enter a valid email address."),
+  studentPhone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((value) => isPakistanMobile(value), "Enter a Pakistani mobile number, for example 03001234567."),
+  subject: z.string().trim().min(5, "The subject needs at least 5 characters.").max(180),
+  message: z.string().trim().min(20, "Write at least a sentence or two.").max(4000),
+  confirmPrivacy: z.boolean().refine((value) => value, "Please confirm you have read the privacy notice."),
+  companyWebsite: z.string().max(200).optional().default(""),
+}).superRefine((value, ctx) => {
+  if (value.companyWebsite.trim() !== "") {
+    ctx.addIssue({ code: "custom", path: ["companyWebsite"], message: "The feedback could not be submitted." });
+  }
+  const registration = value.registrationNumber.trim();
+  if (registration && !isRegistrationNumber(registration)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["registrationNumber"],
+      message: "Registration numbers use letters, numbers, and dashes only.",
+    });
+  }
+});
+
+export type FeedbackInput = z.infer<typeof feedbackSchema>;

@@ -1,4 +1,47 @@
-export const SCHEMA_VERSION = "004_council_name_consent";
+export const SCHEMA_VERSION = "005_feedback";
+
+/** 005_feedback. Only CREATE ... IF NOT EXISTS, so it is safe to run any number of times. */
+export const FEEDBACK_MIGRATION_STATEMENTS: string[] = [
+  `CREATE TABLE IF NOT EXISTS feedback (
+    id TEXT PRIMARY KEY,
+    tracking_number TEXT NOT NULL UNIQUE,
+    secret_key_hash TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'new',
+    faculty_id TEXT NOT NULL,
+    department_id TEXT NOT NULL,
+    programme TEXT NOT NULL,
+    semester TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    message TEXT NOT NULL,
+    student_name TEXT NOT NULL,
+    registration_number TEXT,
+    student_email TEXT NOT NULL,
+    student_phone TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    acknowledged_at TEXT,
+    acknowledged_by TEXT,
+    ip_hash TEXT,
+    FOREIGN KEY (faculty_id) REFERENCES faculties(id),
+    FOREIGN KEY (department_id) REFERENCES departments(id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS feedback_replies (
+    id TEXT PRIMARY KEY,
+    feedback_id TEXT NOT NULL,
+    author_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (feedback_id) REFERENCES feedback(id),
+    FOREIGN KEY (author_id) REFERENCES users(id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status)`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_kind ON feedback(kind)`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_department ON feedback(department_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_faculty ON feedback(faculty_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_feedback_replies_feedback ON feedback_replies(feedback_id)`,
+];
 
 export const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -196,5 +239,12 @@ export const LATER_MIGRATIONS: { id: string; statements: string[] }[] = [
     // because it is already applied to the production database.
     id: "004_council_name_consent",
     statements: [`ALTER TABLE complaints ADD COLUMN share_name_with_council INTEGER NOT NULL DEFAULT 0`],
+  },
+  {
+    // Feedback (suggestions, appreciation, course and facilities feedback) is kept apart from
+    // complaints: its own tables, its own FB- tracking numbers, and no escalation clock.
+    // Every statement is idempotent. scripts/migrate-feedback.ts runs the same list on its own.
+    id: "005_feedback",
+    statements: FEEDBACK_MIGRATION_STATEMENTS,
   },
 ];

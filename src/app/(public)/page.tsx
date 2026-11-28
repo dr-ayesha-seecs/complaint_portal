@@ -19,6 +19,9 @@ export default function HomePage() {
             <Link className="btn" href="/submit">
               File a complaint
             </Link>
+            <Link className="btn secondary" href="/feedback">
+              Give feedback
+            </Link>
             <Link className="btn secondary" href="/track">
               Track a complaint
             </Link>
@@ -53,6 +56,19 @@ export default function HomePage() {
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="section category-section">
+        <h2>Feedback, suggestions and thanks</h2>
+        <p>
+          Not everything is a complaint. Send a suggestion, thank a teacher or an office, or share how a course or a service could be better. It goes to the head of the department or office and to the Student Council. There is no deadline or escalation, and it is not a complaint. Your name and contact details are still required.
+        </p>
+        <p>
+          <Link className="btn secondary" href="/feedback">
+            Give feedback
+          </Link>{" "}
+          <Link href="/feedback/track">Check feedback you sent</Link>
+        </p>
       </section>
 
       <section className="section grid-3">

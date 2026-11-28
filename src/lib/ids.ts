@@ -30,6 +30,11 @@ export function generateTrackingNumber(now = new Date()): string {
   return `MNS-${karachiYear(now)}-${randomFromAlphabet(8)}`;
 }
 
+/** Feedback reference, for example FB-2026-K7M2QX9P. Kept apart from complaint (MNS-) numbers. */
+export function generateFeedbackNumber(now = new Date()): string {
+  return `FB-${karachiYear(now)}-${randomFromAlphabet(8)}`;
+}
+
 export function generateSecret(): string {
   const raw = randomFromAlphabet(12);
   return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;

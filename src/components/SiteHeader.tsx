@@ -8,6 +8,7 @@ import { UNIVERSITY_NAME, UNIVERSITY_SITE_URL } from "@/lib/university";
 const PUBLIC_LINKS = [
   { href: "/", label: "Home" },
   { href: "/submit", label: "File a complaint" },
+  { href: "/feedback", label: "Give feedback" },
   { href: "/track", label: "Track" },
   { href: "/procedure", label: "Procedure" },
   { href: "/privacy", label: "Privacy" },

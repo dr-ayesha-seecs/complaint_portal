@@ -49,3 +49,40 @@ export function buildRecipientList(input: {
   if (input.notifyVc) push(input.vcEmail, "vice_chancellor");
   return list;
 }
+
+export type FeedbackRecipientRole = "head" | "dean" | "student_council";
+
+export type FeedbackRecipient = {
+  email: string;
+  role: FeedbackRecipientRole;
+  placeholder: boolean;
+};
+
+/**
+ * Feedback goes to the head of the department or office plus the Student Council. There is no
+ * escalation and the Registrar, Dean and Vice Chancellor are not copied by default. Only when no
+ * confirmed head address exists yet does it fall back to the dean (for offices: the Registrar),
+ * the same fallback complaints use, so the message is never sent to nobody.
+ */
+export function buildFeedbackRecipientList(input: {
+  headEmail?: string | null;
+  deanEmail?: string | null;
+  deanOfficeEmail?: string | null;
+  councilEmail?: string | null;
+}): FeedbackRecipient[] {
+  const list: FeedbackRecipient[] = [];
+  const push = (email: string | null | undefined, role: FeedbackRecipientRole) => {
+    const trimmed = email?.trim();
+    if (!trimmed) return;
+    if (list.some((item) => item.email.toLowerCase() === trimmed.toLowerCase())) return;
+    list.push({ email: trimmed, role, placeholder: isPlaceholderEmail(trimmed) });
+  };
+  push(input.headEmail, "head");
+  const headMissing = !input.headEmail?.trim() || isPlaceholderEmail(input.headEmail.trim());
+  if (headMissing) {
+    push(input.deanEmail, "dean");
+    push(input.deanOfficeEmail, "dean");
+  }
+  push(input.councilEmail, "student_council");
+  return list;
+}

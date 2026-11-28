@@ -533,7 +533,7 @@ describe("public organisation and portal visits", () => {
     await resetClient();
     await ensureDatabase();
     const migrations = await getClient().execute("SELECT id FROM schema_migrations ORDER BY id");
-    expect(migrations.rows.map((row) => String(row.id))).toEqual(["001_init", "002_page_visits", "003_filed_by_user", "004_council_name_consent"]);
+    expect(migrations.rows.map((row) => String(row.id))).toEqual(["001_init", "002_page_visits", "003_filed_by_user", "004_council_name_consent", "005_feedback"]);
   });
 });
 
