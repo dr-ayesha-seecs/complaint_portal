@@ -11,6 +11,14 @@ export function mailMode(): MailMode {
   return "noop";
 }
 
+/** Comma-separated addresses from SMTP_REPLY_TO (empty if unset). */
+export function smtpReplyTo(value = process.env.SMTP_REPLY_TO): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((address) => address.trim())
+    .filter(Boolean);
+}
+
 export async function deliverEmail(input: {
   to: string;
   subject: string;
@@ -56,19 +64,27 @@ async function sendSmtp(to: string, subject: string, text: string): Promise<void
   });
   const from = process.env.SMTP_FROM?.trim();
   if (!from) throw new Error("SMTP_FROM is not set.");
-  await transporter.sendMail({ from, to, subject, text });
+  const replyTo = smtpReplyTo();
+  await transporter.sendMail({ from, to, subject, text, ...(replyTo.length ? { replyTo } : {}) });
 }
 
 async function sendResend(to: string, subject: string, text: string): Promise<void> {
   const from = process.env.RESEND_FROM?.trim();
   if (!from) throw new Error("RESEND_FROM is not set.");
+  const replyTo = smtpReplyTo();
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ from, to: [to], subject, text }),
+    body: JSON.stringify({
+      from,
+      to: [to],
+      subject,
+      text,
+      ...(replyTo.length ? { reply_to: replyTo } : {}),
+    }),
   });
   if (!response.ok) {
     const detail = await response.text();

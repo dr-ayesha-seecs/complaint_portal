@@ -54,6 +54,7 @@ The bundle is Next.js `output: "standalone"`: `server.js`, `.next/`, `public/`, 
    | `SMTP_USER` | `complaints@mnsuam.edu.pk` |
    | `SMTP_PASSWORD` | secret. Google normally requires a 16-character **App Password** (2-Step Verification on) |
    | `SMTP_FROM` | `MNSUAM Complaints Portal <complaints@mnsuam.edu.pk>` |
+   | `SMTP_REPLY_TO` | `ayesha.hakim@mnsuam.edu.pk,registrar@mnsuam.edu.pk` (comma-separated; replies to portal mail) |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | optional spam check |
 
 6. Start / Restart the app. Open https://complaints.mnsuam.edu.pk/api/health → `{"ok":true,"mail":"smtp"}`.

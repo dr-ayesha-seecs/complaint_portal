@@ -2,7 +2,8 @@ import fs from "fs";
 import path from "path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { organisation, toPublicOrg } from "../src/data/organisation";
-import { staffEmail } from "../src/lib/email-templates";
+import { staffEmail, studentEmail, studentUpdateEmail, SYSTEM_GENERATED_FOOTER } from "../src/lib/email-templates";
+import { smtpReplyTo } from "../src/lib/mailer";
 import { csvCell } from "../src/lib/csv";
 import { isPlaceholderEmail } from "../src/lib/ids";
 import { assignmentError, canAccessComplaint, canAssignComplaint, canFileOnBehalf, canHandleComplaint, canManageDirectory, canManageUsers, canReceiveAssignment, canViewAudit, canViewComplaints, canViewVisitStats, scopeClause, type SessionUser } from "../src/lib/rbac";
@@ -257,6 +258,34 @@ describe("routing and access", () => {
     expect(message.text).not.toContain("Committee of Anti-Bullying and Harassment Monitoring");
     expect(message.text).not.toContain("HEC Policy");
     expect(message.text).not.toContain("2010");
+    expect(message.text).toContain(SYSTEM_GENERATED_FOOTER);
+  });
+
+  it("parses SMTP_REPLY_TO as a comma-separated list", () => {
+    expect(smtpReplyTo("ayesha.hakim@mnsuam.edu.pk, registrar@mnsuam.edu.pk")).toEqual([
+      "ayesha.hakim@mnsuam.edu.pk",
+      "registrar@mnsuam.edu.pk",
+    ]);
+    expect(smtpReplyTo("  ")).toEqual([]);
+  });
+
+  it("adds the system-generated footer to student emails", () => {
+    const received = studentEmail({
+      trackingNumber: "MNS-2026-ABCDEFGH",
+      secretKey: "test-key",
+      category: "academic_teaching",
+      dueAt: "2026-12-10T05:00:00.000Z",
+      appUrl: "https://complaints.example",
+      harassment: false,
+    });
+    const update = studentUpdateEmail({
+      trackingNumber: "MNS-2026-ABCDEFGH",
+      statusLabel: "In review",
+      message: "A response has been recorded.",
+      appUrl: "https://complaints.example",
+    });
+    expect(received.text).toContain(SYSTEM_GENERATED_FOOTER);
+    expect(update.text).toContain(SYSTEM_GENERATED_FOOTER);
   });
 
   it("escapes CSV cells", () => {
