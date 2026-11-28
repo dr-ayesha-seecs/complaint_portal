@@ -49,7 +49,7 @@ The bundle is Next.js `output: "standalone"`: `server.js`, `.next/`, `public/`, 
    | `BOOTSTRAP_VC_EMAIL` / `BOOTSTRAP_VC_NAME` / `BOOTSTRAP_VC_PASSWORD` | VC account already exists in production; only used if missing |
    | `BOOTSTRAP_USERS_JSON` | secret; creates `student.council@mnsuam.edu.pk` (role `student_council`) if missing |
    | `BOOTSTRAP_RESET_PASSWORDS` | `false` |
-   | `HARASSMENT_FOCAL_NAME` / `HARASSMENT_FOCAL_EMAIL` | Ms. Somiya Ambreen / somiya.ambreen@mnsuam.edu.pk |
+   | `HARASSMENT_FOCAL_NAME` / `HARASSMENT_FOCAL_EMAIL` / `HARASSMENT_COMMITTEE_EMAIL` | Ms. Somiya Ambreen / somiya.ambreen@mnsuam.edu.pk (both addresses) |
    | `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` | `smtp.gmail.com` / `465` / `true` (mnsuam.edu.pk mail is Google Workspace) |
    | `SMTP_USER` | `complaints@mnsuam.edu.pk` |
    | `SMTP_PASSWORD` | secret. Google normally requires a 16-character **App Password** (2-Step Verification on) |

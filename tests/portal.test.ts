@@ -710,3 +710,12 @@ describe("offices and fallbacks", () => {
     expect(String(admin.rows[0]?.dean_email)).toBe("registrar@mnsuam.edu.pk");
   });
 });
+
+describe("committee address", () => {
+  it("sets the harassment committee address to Ms. Somiya Ambreen", async () => {
+    const { ensureDatabase, getClient } = await import("../src/lib/db");
+    await ensureDatabase();
+    const row = await getClient().execute("SELECT value FROM settings WHERE key = 'harassment_committee_email'");
+    expect(String(row.rows[0]?.value)).toBe("somiya.ambreen@mnsuam.edu.pk");
+  });
+});

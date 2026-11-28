@@ -27,10 +27,10 @@ export type ContactUpdate = {
 export const CONTACT_UPDATES: ContactUpdate[] = [
   { kind: "dean", id: "faes", name: "Prof. Dr. Shafqat Saeed", email: "shafqat.saeed@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/43.json", replaces: ["dean.faes@mnsuam.edu.pk"] }, // high
   { kind: "dean", id: "ffhs", name: "Prof. Dr. Umar Farooq", email: "umar.farooq@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/PostPros.pdf", replaces: ["dean.ffhs@mnsuam.edu.pk"] }, // medium
-  { kind: "dean", id: "fssh", name: "Prof. Dr. Irfan Ahmad Baig", email: "irfan.baig@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/PostPros.pdf", replaces: ["dean.fssh@mnsuam.edu.pk"] }, // medium; FIS shows Dean term Dec 2025 - Apr 2026 as not current
+  { kind: "dean", id: "fssh", name: "Prof. Dr. Irfan Ahmad Baig", email: "irfan.baig@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/PostPros.pdf", replaces: ["dean.fssh@mnsuam.edu.pk"] }, // owner confirmed still Dean FSS&H (28 Nov 2026); FIS experience record is out of date
   { kind: "dean", id: "fvas", name: "Prof. Dr. Muhammad Asif Raza", email: "asif.raza@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/PostPros.pdf", replaces: ["dean.fvas@mnsuam.edu.pk"] }, // medium
   { kind: "dean", id: "foc", name: "Prof. Dr. Salman Qadri", email: "salman.qadri@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/academics/faculty-of-computing/", replaces: ["dean.foc@mnsuam.edu.pk"] }, // high (owner confirmed)
-  { kind: "dean", id: "fabset", name: "Prof. Dr. Umar Farooq", email: "umar.farooq@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/26.json", replaces: ["dean.fabset@mnsuam.edu.pk", "hammad.nadeem@mnsuam.edu.pk", "alamgir.khan@mnsuam.edu.pk"] }, // owner confirmed (t112u); only Umar Farooq in FIS, also listed as Dean FFHS / Chair HND
+  { kind: "dean", id: "fabset", name: "Prof. Dr. Umar Farooq", email: "umar.farooq@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/26.json", replaces: ["dean.fabset@mnsuam.edu.pk", "hammad.nadeem@mnsuam.edu.pk", "alamgir.khan@mnsuam.edu.pk"] }, // owner confirmed Dean of both FF&HS and FABSET (28 Nov 2026)
   { kind: "chairperson", id: "faes-agronomy", name: "Prof. Dr. Abdul Ghaffar", email: "abdul.ghaffar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" },  // medium confidence
   { kind: "chairperson", id: "faes-horticulture", name: "Dr. Kashif Razzaq", email: "kashif.razzaq@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" },  // medium confidence
   { kind: "chairperson", id: "faes-soil", name: "Prof. Dr. Tanveer Ul Haq", email: "tanveer.ulhaq@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/45.json" },  // high confidence
@@ -90,4 +90,6 @@ export const SETTING_UPDATES: Record<string, string> = {
   vc_notification_email: "vc@mnsuam.edu.pk",
   harassment_focal_name: "Ms. Somiya Ambreen",
   harassment_focal_email: "somiya.ambreen@mnsuam.edu.pk",
+  // Owner decision 28 Nov 2026: Ms. Somiya Ambreen also receives committee notices.
+  harassment_committee_email: "somiya.ambreen@mnsuam.edu.pk",
 };
