@@ -15,7 +15,7 @@ export default async function ContactsPage() {
   return (
     <>
       <h1>Department and dean contacts</h1>
-      <p>Every new complaint is emailed to the chairperson of the department and the dean of the faculty. Harassment complaints are also emailed to the focal person and the committee below, when those addresses are real.</p>
+      <p>Every new complaint is emailed to the chairperson of the department (or office head) and the dean of the faculty, with the official dean mailbox copied. Where no head is set yet, the dean receives it; for University Administration offices the Registrar is the fallback. Bullying, discrimination and harassment complaints go only to the focal person and committee below and to the Vice Chancellor, never to chairpersons or deans.</p>
       <ContactsAdmin directory={directory} harassment={harassment} />
     </>
   );

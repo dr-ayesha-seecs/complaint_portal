@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getCurrentUser } from "@/lib/current-user";
-import { canManageDirectory, canManageUsers, canViewAudit, canViewComplaints, ROLE_LABELS } from "@/lib/rbac";
+import { canFileOnBehalf, canManageDirectory, canManageUsers, canViewAudit, canViewComplaints, ROLE_LABELS } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -12,6 +12,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!user) redirect("/login");
   const links = [{ href: "/dashboard", label: "Overview" }];
   if (canViewComplaints(user)) links.push({ href: "/dashboard/complaints", label: "Complaints" });
+  if (canFileOnBehalf(user)) {
+    links.push({ href: "/dashboard/file", label: "File for a student" });
+    links.push({ href: "/dashboard/filed", label: "Filed by Council" });
+  }
   if (canManageDirectory(user)) links.push({ href: "/dashboard/contacts", label: "Contacts" });
   if (canManageUsers(user)) links.push({ href: "/dashboard/users", label: "Accounts" });
   if (canViewAudit(user)) links.push({ href: "/dashboard/audit", label: "Audit log" });

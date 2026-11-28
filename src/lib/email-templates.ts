@@ -4,6 +4,13 @@ import { formatDateTime } from "./format";
 import type { RecipientRole } from "./routing";
 import { UNIVERSITY_NAME, UNIVERSITY_SHORT } from "./university";
 
+export const SYSTEM_GENERATED_FOOTER =
+  "This is a system-generated email sent automatically by the MNSUAM Complaints Portal. Replies to this email go to the portal administrators.";
+
+function withSystemFooter(body: string): string {
+  return `${body.replace(/\n+$/, "")}\n\n${SYSTEM_GENERATED_FOOTER}`;
+}
+
 const ROLE_LINE: Record<RecipientRole, string> = {
   chairperson: "You are receiving this because you are recorded as the chairperson of the department.",
   dean: "You are receiving this because you are recorded as the dean of the faculty.",
@@ -36,7 +43,7 @@ export function staffEmail(input: {
           : "Discrimination";
     return {
       subject: `[Confidential] ${kind} complaint ${input.trackingNumber}`,
-      text: [
+      text: withSystemFooter([
         "CONFIDENTIAL — do not forward.",
         "",
         ROLE_LINE[input.role],
@@ -61,14 +68,14 @@ export function staffEmail(input: {
         "Students Complaints Portal",
       ]
         .filter((line) => line !== "")
-        .join("\n"),
+        .join("\n")),
     };
   }
 
   const excerpt = input.description.length > 500 ? `${input.description.slice(0, 500)}…` : input.description;
   return {
     subject: `Student complaint ${input.trackingNumber} — ${categoryLabel(input.category)}`,
-    text: [
+    text: withSystemFooter([
       ROLE_LINE[input.role],
       "",
       `Tracking number: ${input.trackingNumber}`,
@@ -95,7 +102,7 @@ export function staffEmail(input: {
       "Students Complaints Portal",
     ]
       .filter((line) => line !== "")
-      .join("\n"),
+      .join("\n")),
   };
 }
 
@@ -109,7 +116,7 @@ export function studentEmail(input: {
 }): { subject: string; text: string } {
   return {
     subject: `${UNIVERSITY_SHORT} complaint received — ${input.trackingNumber}`,
-    text: [
+    text: withSystemFooter([
       `Your complaint has been received by ${UNIVERSITY_NAME}.`,
       "",
       `Tracking number: ${input.trackingNumber}`,
@@ -131,7 +138,7 @@ export function studentEmail(input: {
       "",
       UNIVERSITY_NAME,
       "Old Shujabad Road, Multan",
-    ].join("\n"),
+    ].join("\n")),
   };
 }
 
@@ -143,7 +150,7 @@ export function studentUpdateEmail(input: {
 }): { subject: string; text: string } {
   return {
     subject: `Update on complaint ${input.trackingNumber}`,
-    text: [
+    text: withSystemFooter([
       `There is an update on complaint ${input.trackingNumber}.`,
       `Status: ${input.statusLabel}`,
       "",
@@ -152,6 +159,6 @@ export function studentUpdateEmail(input: {
       `Track the complaint with your tracking number and secret key: ${input.appUrl}/track`,
       "",
       UNIVERSITY_NAME,
-    ].join("\n"),
+    ].join("\n")),
   };
 }

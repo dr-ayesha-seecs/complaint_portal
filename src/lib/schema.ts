@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = "002_page_visits";
+export const SCHEMA_VERSION = "004_council_name_consent";
 
 export const SCHEMA_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -182,5 +182,19 @@ export const LATER_MIGRATIONS: { id: string; statements: string[] }[] = [
         PRIMARY KEY (day, path)
       )`,
     ],
+  },
+  {
+    // Student Council accounts file complaints on behalf of students.
+    id: "003_filed_by_user",
+    statements: [
+      `ALTER TABLE complaints ADD COLUMN filed_by_user_id TEXT`,
+      `CREATE INDEX IF NOT EXISTS idx_complaints_filed_by ON complaints(filed_by_user_id)`,
+    ],
+  },
+  {
+    // Retired (Nov 2026 policy: complaints are not anonymous). The column stays, unused,
+    // because it is already applied to the production database.
+    id: "004_council_name_consent",
+    statements: [`ALTER TABLE complaints ADD COLUMN share_name_with_council INTEGER NOT NULL DEFAULT 0`],
   },
 ];
