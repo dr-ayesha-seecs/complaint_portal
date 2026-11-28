@@ -71,8 +71,8 @@ To update later: rebuild, upload, extract over `~/complaints_app`, then Restart 
 
 `ensureDatabase()` is idempotent and runs on each cold start:
 - applies pending migrations (`003_filed_by_user`, `004_council_name_consent` are already applied to `complaint-portal`);
-- `syncOrganisation()` adds new departments and offices (Climate Change, Controller of Examinations,
-  Admissions, Estate Management, Student Financial Aid, Sports);
+- `syncOrganisation()` adds new departments and offices (including Public Relations, Graduate
+  Studies, BIAEC, External Linkages and Planning & Development);
 - `syncContacts()` fills placeholder dean, chairperson, office and harassment-focal addresses from
   `src/data/contacts.ts` (source: `data/directory.csv`). It never overwrites an address an
   administrator already edited in Dashboard → Contacts;
@@ -83,9 +83,11 @@ To update later: rebuild, upload, extract over `~/complaints_app`, then Restart 
 - Department complaint → chairperson (unless the head is involved) + dean + the official faculty
   dean mailbox (dean.faes@, dean.fvas@, dean.ffhs@, dean.fssh@) as a copy.
 - No confirmed head (placeholder) → the dean receives it even when only the head was due.
-- University Administration offices → the office head's published mailbox, with the Registrar
-  (registrar@mnsuam.edu.pk) as the "dean" of University Administration, so the Registrar is copied
-  and is the fallback where no office mailbox exists (Admissions, Disability coordination).
+- University Administration offices → only the office Director or Principal Officer mailbox
+  listed on https://mnsuam.edu.pk/offices/ (and the linked office page). The Registrar
+  (registrar@mnsuam.edu.pk) is the fallback only where no mailbox is published (Admissions,
+  Students Affairs, Hall Warden, Transport, Disability coordination, External Linkages,
+  Planning & Development). The Registrar is not copied when an office already has a listed head.
 - Escalation to level 2 or "head is involved" → Vice Chancellor (vc@mnsuam.edu.pk).
 - Bullying, discrimination, harassment → harassment focal person (Ms. Somiya Ambreen) and committee address.
 

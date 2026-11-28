@@ -698,16 +698,31 @@ describe("offices and fallbacks", () => {
     await ensureDatabase();
     const db = getClient();
     const rows = await db.execute(
-      "SELECT id, chairperson_email FROM departments WHERE id IN ('admin-exams', 'admin-hostel', 'admin-admissions', 'faes-climate', 'admin-access')",
+      "SELECT id, chairperson_email FROM departments WHERE id IN ('admin-exams', 'admin-hostel', 'admin-admissions', 'faes-climate', 'admin-access', 'admin-finaid', 'admin-sports', 'admin-its', 'admin-prp')",
     );
     const map = Object.fromEntries(rows.rows.map((row) => [String(row.id), String(row.chairperson_email)]));
     expect(map["admin-exams"]).toBe("controller.exams@mnsuam.edu.pk");
-    expect(map["admin-hostel"]).toBe("hallwarden@mnsuam.edu.pk");
+    expect(map["admin-hostel"]).toMatch(/\.invalid$/);
     expect(map["admin-admissions"]).toBe("registrar@mnsuam.edu.pk");
     expect(map["faes-climate"]).toBe("muqarrab.ali@mnsuam.edu.pk");
     expect(map["admin-access"]).toMatch(/\.invalid$/);
+    expect(map["admin-finaid"]).toBe("dfa@mnsuam.edu.pk");
+    expect(map["admin-sports"]).toBe("director.sports@mnsuam.edu.pk");
+    expect(map["admin-its"]).toBe("abdul.razzaq@mnsuam.edu.pk");
+    expect(map["admin-prp"]).toBe("pro@mnsuam.edu.pk");
     const admin = await db.execute("SELECT dean_email FROM faculties WHERE id = 'admin'");
     expect(String(admin.rows[0]?.dean_email)).toBe("registrar@mnsuam.edu.pk");
+  });
+
+  it("does not copy the Registrar when an office has a listed Director or PO mailbox", () => {
+    const list = buildRecipientList({
+      category: "scholarship",
+      chairEmail: "dfa@mnsuam.edu.pk",
+      deanEmail: "registrar@mnsuam.edu.pk",
+      notifyChair: true,
+      notifyDean: false,
+    });
+    expect(list.map((item) => item.email)).toEqual(["dfa@mnsuam.edu.pk"]);
   });
 });
 

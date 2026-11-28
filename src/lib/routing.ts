@@ -39,8 +39,9 @@ export function buildRecipientList(input: {
     return list;
   }
   if (input.notifyChair) push(input.chairEmail, "chairperson");
-  // Fallback: no confirmed head for this department or office yet, so the dean
-  // (for offices: the Registrar) receives it even when only the head was due.
+  // Fallback: no confirmed head for this department, or an office with no
+  // published Director/PO mailbox, so the dean (for offices: the Registrar)
+  // receives it even when only the head was due.
   const chairMissing = !input.chairEmail?.trim() || isPlaceholderEmail(input.chairEmail.trim());
   if (input.notifyDean !== false || (input.notifyChair && chairMissing)) {
     push(input.deanEmail, "dean");

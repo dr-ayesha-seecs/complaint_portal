@@ -19,10 +19,11 @@ export type ContactUpdate = {
  * Deans are notified at their own address; the official faculty dean mailbox
  * (DEAN_OFFICE_MAILBOXES) is copied on every dean notification.
  * Chairpersons replace the .invalid placeholders.
- * Departments with no confirmed head (see data/directory.csv) stay placeholders:
- * faes-forestry, fssh-extension, fssh-islamic, fssh-english, fssh-cassp,
- * fabset-aiet, fabset-energy and admin-access
- * (falls back to the Registrar).
+ * Departments and offices with no confirmed mailbox stay placeholders
+ * (see data/directory.csv): faes-forestry, fssh-extension, fssh-islamic,
+ * fssh-english, fssh-cassp, fabset-aiet, fabset-energy, admin-access,
+ * admin-dsa, admin-hostel, admin-transport, admin-del and admin-planning
+ * (those offices fall back to the Registrar).
  */
 export const CONTACT_UPDATES: ContactUpdate[] = [
   { kind: "dean", id: "faes", name: "Prof. Dr. Shafqat Saeed", email: "shafqat.saeed@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/43.json", replaces: ["dean.faes@mnsuam.edu.pk"] }, // high
@@ -53,23 +54,26 @@ export const CONTACT_UPDATES: ContactUpdate[] = [
   { kind: "chairperson", id: "foc-it", name: "Prof. Dr. Abdul Razzaq", email: "abdul.razzaq@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/1.json" },  // high confidence
   { kind: "chairperson", id: "foc-aids", name: "Prof. Dr. Ayesha Hakim", email: "ayesha.hakim@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/people/dr-ayesha-hakim/" },  // medium confidence
   { kind: "chairperson", id: "faes-climate", name: "Dr. Muqarrab Ali", email: "muqarrab.ali@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/100.json" }, // owner confirmed chairman (t112u); email from live FIS
-  // University Administration offices (2025-26 Undergraduate Prospectus). admin-access has no
-  // published head and stays a placeholder, so it falls back to the Registrar.
-  { kind: "dean", id: "admin", name: "Registrar (University Administration)", email: "registrar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // fallback head for all offices; Registrar Office mailbox
-  { kind: "chairperson", id: "admin-registrar", name: "Registrar", email: "registrar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Registrar Office
-  { kind: "chairperson", id: "admin-treasurer", name: "Treasurer (Mr. Muhammad Rafiq Farooqi)", email: "treasurer@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Office of the Treasurer
-  { kind: "chairperson", id: "admin-exams", name: "Controller of Examinations (Mr. Zulfiqar Ali Tabassum)", email: "controller.exams@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Office of the Controller of Examinations
-  { kind: "chairperson", id: "admin-admissions", name: "Registrar (no Admissions mailbox published)", email: "registrar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // FALLBACK: no admissions mailbox found
-  { kind: "chairperson", id: "admin-dsa", name: "Director Students Affairs (Dr. M. Usman Jamshaid)", email: "dsa@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Directorate of Students Affairs
-  { kind: "chairperson", id: "admin-hostel", name: "Hall Warden (Dr. Mirza Abdul Qayyum)", email: "hallwarden@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Office of the Hall Warden
-  { kind: "chairperson", id: "admin-transport", name: "Transport Officer (Dr. Rana Binyamin)", email: "binyamin@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Transport Office (personal address, no office mailbox published)
-  { kind: "chairperson", id: "admin-library", name: "Librarian (Dr. Ambreen Naz)", email: "chief.librarian@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Central Library
-  { kind: "chairperson", id: "admin-its", name: "Incharge IT Services (Prof. Dr. Irfan Ahmad Baig)", email: "irfan.baig@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Directorate of IT (personal address, no office mailbox published)
-  { kind: "chairperson", id: "admin-security", name: "Chief Security Officer (Maj. (Retd.) Shakil Ahmad)", email: "cso@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Directorate of Estate Management, security
-  { kind: "chairperson", id: "admin-estate", name: "Directorate of Estate Management", email: "dem@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Directorate of Estate Management
-  { kind: "chairperson", id: "admin-qec", name: "Director QEC", email: "qec@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Quality Enhancement Cell
-  { kind: "chairperson", id: "admin-finaid", name: "Director Financial Assistance (Dr. Kashif Razzaq)", email: "kashif.razzaq@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Student Financial Aid Office (personal address)
-  { kind: "chairperson", id: "admin-sports", name: "Director Sports (Mr. Muhammad Arqam Iqbal)", email: "sports@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/images/2025/UndergraduateProspectus2025_compressed.pdf" }, // Directorate of Sports
+  // University Administration offices, from https://mnsuam.edu.pk/offices/ and its linked
+  // office/staff pages (fetched 28 Nov 2026). Complaint email goes only to the office
+  // Director or Principal Officer mailbox listed there. The Registrar is the fallback
+  // only where no mailbox is published: Admissions, Students Affairs, Hall Warden,
+  // Transport, Disability coordination, External Linkages, and Planning & Development.
+  { kind: "dean", id: "admin", name: "Mr. Imran Mahmood, Registrar", email: "registrar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/office-of-the-registrar/staff-profile/" }, // fallback only for offices with no listed mailbox
+  { kind: "chairperson", id: "admin-registrar", name: "Mr. Imran Mahmood, Registrar", email: "registrar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/office-of-the-registrar/staff-profile/" },
+  { kind: "chairperson", id: "admin-treasurer", name: "Muhammad Rafiq Farooqi, Treasurer", email: "treasurer@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/office-of-the-treasurer/" },
+  { kind: "chairperson", id: "admin-exams", name: "Mr. Zulfiqar Ali Tabassum, Controller of Examinations", email: "controller.exams@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/controller-examination-office/administration-and-staff/" },
+  { kind: "chairperson", id: "admin-admissions", name: "Registrar (no Admissions mailbox on mnsuam.edu.pk/offices/)", email: "registrar@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/admissions/" }, // FALLBACK
+  { kind: "chairperson", id: "admin-library", name: "Central Library", email: "library@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/academics/central-library/contact-us/", replaces: ["chief.librarian@mnsuam.edu.pk"] },
+  { kind: "chairperson", id: "admin-its", name: "Dr. Abdul Razzaq, Director I.T.", email: "abdul.razzaq@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/directorate-of-it/staff-profile/", replaces: ["irfan.baig@mnsuam.edu.pk"] },
+  { kind: "chairperson", id: "admin-security", name: "Maj. (Retd.) Shakil Ahmad, Chief Security Officer", email: "cso@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/directorate-of-estate-management/staff/" },
+  { kind: "chairperson", id: "admin-estate", name: "Dr. Tanveer Ahmad, Director Estate Management & Security", email: "dem@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/directorate-of-estate-management/staff/" },
+  { kind: "chairperson", id: "admin-qec", name: "Dr. Amar Matloob, Director QEC", email: "qec@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/quality-enhancement-cell-qec/contact-us/" },
+  { kind: "chairperson", id: "admin-finaid", name: "Dr. Kashif Razzaq, Director Financial Assistance", email: "dfa@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/students/scholarships/staff-members/", replaces: ["kashif.razzaq@mnsuam.edu.pk"] },
+  { kind: "chairperson", id: "admin-sports", name: "Prof. Dr. Muhammad Ashfaq, Director Sports", email: "director.sports@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/students/directorate-of-sports/members/", replaces: ["sports@mnsuam.edu.pk"] },
+  { kind: "chairperson", id: "admin-prp", name: "Riaz Ahmad, Deputy Registrar (PRP)", email: "pro@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/public-relations-and-publications-prp/staff/" },
+  { kind: "chairperson", id: "admin-dgs", name: "Dr. Rao Muhammad Ikram, Director Graduate Studies", email: "rao.ikram@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/directorate-of-graduate-studies/staff-members/" },
+  { kind: "chairperson", id: "admin-biaec", name: "Prof. Dr. Mubashir Mehdi, Director BIAEC", email: "mubashir.mehdi@mnsuam.edu.pk", source: "https://mnsuam.edu.pk/offices/office-of-biaec/staff-members/" },
   { kind: "chairperson", id: "foc-cs", name: "Prof. Dr. Salman Qadri", email: "salman.qadri@mnsuam.edu.pk", source: "owner confirmation 28 Nov 2026" }, // owner confirmed
   { kind: "chairperson", id: "fssh-statistics", name: "Dr. Sarfraz Hashim", email: "sarfraz.hashim@mnsuam.edu.pk", source: "https://fis.mnsuam.edu.pk/api-cache/staff/52.json" }, // owner named HoD; email from live FIS
 ];
