@@ -19,10 +19,13 @@ export async function POST(req: Request) {
     const ip = clientIp(req);
     const ipHash = hashIp(ip) ?? ip;
     const emailHash = createHash("sha256").update(email).digest("hex");
+    // Per-IP cap on all attempts (kept). A second limiter is keyed on IP + email
+    // and counts failed attempts only, so guesses from other addresses cannot
+    // lock a correct password.
     await assertRateLimit(`login:${ipHash}`, 10, 15 * 60 * 1000);
-    await assertRateLimit(`login-email:${emailHash}`, 10, 15 * 60 * 1000);
     const user = await authenticate(email, password, hashIp(ip));
     if (!user) {
+      await assertRateLimit(`login:${ipHash}:${emailHash}`, 10, 15 * 60 * 1000);
       return NextResponse.json({ error: "The email or password is not correct." }, { status: 401 });
     }
     const token = await createSession(user.id);

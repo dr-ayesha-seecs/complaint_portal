@@ -31,6 +31,8 @@ export type ScopedComplaint = {
   facultyId: string;
   departmentId: string;
   category: string;
+  /** When true, the department chairperson is excluded unless the VC assigns the file to them. */
+  concernsDepartmentHead?: boolean;
 };
 
 export function assignmentError(
@@ -87,7 +89,11 @@ export function canAccessComplaint(user: SessionUser, complaint: ScopedComplaint
   if (committee) return false;
   if (user.role === "student_council") return true;
   if (user.role === "dean") return Boolean(user.facultyId) && user.facultyId === complaint.facultyId;
-  if (user.role === "chairperson") return Boolean(user.departmentId) && user.departmentId === complaint.departmentId;
+  if (user.role === "chairperson") {
+    if (!user.departmentId || user.departmentId !== complaint.departmentId) return false;
+    if (complaint.concernsDepartmentHead) return false;
+    return true;
+  }
   if (user.role === "staff") {
     if (user.departmentId) return user.departmentId === complaint.departmentId;
     if (user.facultyId) return user.facultyId === complaint.facultyId;
@@ -113,7 +119,10 @@ export function scopeClause(user: SessionUser, alias = "c"): { sql: string; args
     roleScope = { sql: `${column("faculty_id")} = ? AND ${notCommittee}`, args: [user.facultyId] };
   } else if (user.role === "chairperson") {
     if (!user.departmentId) return { sql: "0 = 1", args: [] };
-    roleScope = { sql: `${column("department_id")} = ? AND ${notCommittee}`, args: [user.departmentId] };
+    roleScope = {
+      sql: `${column("department_id")} = ? AND ${notCommittee} AND ${column("concerns_department_head")} = 0`,
+      args: [user.departmentId],
+    };
   } else if (user.role === "staff") {
     if (user.departmentId) roleScope = { sql: `${column("department_id")} = ? AND ${notCommittee}`, args: [user.departmentId] };
     else if (user.facultyId) roleScope = { sql: `${column("faculty_id")} = ? AND ${notCommittee}`, args: [user.facultyId] };

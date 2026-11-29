@@ -513,6 +513,15 @@ export async function withdrawComplaint(trackingNumber: string, secret: string, 
   await addEvent(loaded.id, null, "withdrawal", loaded.status, next, message);
   await audit({ action: "withdrawal", entity: "complaint", entityId: loaded.id, ipHash, meta: { status: next } });
   await emailParties({ ...loaded, status: next }, appUrl, message);
+  if (loaded.studentEmail) {
+    const mail = studentUpdateEmail({
+      trackingNumber: loaded.trackingNumber,
+      statusLabel: statusLabel(next),
+      message,
+      appUrl,
+    });
+    await deliverEmail({ to: loaded.studentEmail, subject: mail.subject, text: mail.text, complaintId: loaded.id });
+  }
   return { status: next };
 }
 
@@ -540,7 +549,7 @@ async function complaintByTracking(trackingNumber: string): Promise<Loaded | nul
 
 async function studentView(complaint: ComplaintRecord): Promise<StudentView> {
   const place = await loadPlace(complaint.facultyId, complaint.departmentId);
-  const events = await listEvents(complaint.id);
+  const events = studentFacingEvents(await listEvents(complaint.id));
   const canAppeal =
     (complaint.status === "resolved" || complaint.status === "closed") &&
     Boolean(complaint.appealDeadline) &&
@@ -678,7 +687,7 @@ async function hasAssignment(userId: string, complaintId: string): Promise<boole
 export async function mayAccessComplaint(
   user: SessionUser,
   complaintId: string,
-  complaint: { facultyId: string; departmentId: string; category: string },
+  complaint: { facultyId: string; departmentId: string; category: string; concernsDepartmentHead?: boolean },
 ): Promise<boolean> {
   if (!user.active) return false;
   if (user.role === "admin") return false;
@@ -791,6 +800,13 @@ export async function getComplaintForUser(user: SessionUser, id: string): Promis
   };
 }
 
+/** Public history for the student tracking page and the council "filed by me" list. */
+function studentFacingEvents(events: ComplaintEvent[]): ComplaintEvent[] {
+  return events
+    .filter((event) => event.eventType !== "assigned" && (Boolean(event.publicMessage) || Boolean(event.toStatus)))
+    .map((event) => ({ ...event, actorName: null }));
+}
+
 async function listEvents(complaintId: string): Promise<ComplaintEvent[]> {
   const rows = await getClient().execute({
     sql: `SELECT e.id, e.event_type, e.from_status, e.to_status, e.public_message, e.created_at, u.name AS actor_name
@@ -851,7 +867,7 @@ async function listAttachmentMeta(complaintId: string) {
 export async function readAttachment(user: SessionUser, attachmentId: string): Promise<{ filename: string; mime: string; bytes: Uint8Array }> {
   await ensureDatabase();
   const row = await getClient().execute({
-    sql: `SELECT a.filename, a.mime, a.data, c.faculty_id, c.department_id, c.category, c.id AS complaint_id
+    sql: `SELECT a.filename, a.mime, a.data, c.faculty_id, c.department_id, c.category, c.concerns_department_head, c.id AS complaint_id
           FROM attachments a JOIN complaints c ON c.id = a.complaint_id WHERE a.id = ?`,
     args: [attachmentId],
   });
@@ -861,6 +877,7 @@ export async function readAttachment(user: SessionUser, attachmentId: string): P
     facultyId: requiredText(record, "faculty_id"),
     departmentId: requiredText(record, "department_id"),
     category: requiredText(record, "category"),
+    concernsDepartmentHead: flag(record, "concerns_department_head"),
   });
   if (!allowed) throw new HttpError(404, "Attachment not found.");
   await audit({ actorId: user.id, action: "attachment_downloaded", entity: "attachment", entityId: attachmentId });
@@ -1262,9 +1279,7 @@ export async function listFiledByUser(user: SessionUser): Promise<FiledComplaint
       overdue: isOverdue(dueAt, status, now),
       studentName: text(record, "student_name"),
       // Same public messages the student sees on the tracking page, without officer names.
-      updates: events
-        .filter((event) => event.eventType !== "assigned" && (Boolean(event.publicMessage) || Boolean(event.toStatus)))
-        .map((event) => ({ ...event, actorName: null })),
+      updates: studentFacingEvents(events),
     });
   }
   return out;

@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { organisation, toPublicOrg } from "../src/data/organisation";
 import { staffEmail, studentEmail, studentUpdateEmail, SYSTEM_GENERATED_FOOTER } from "../src/lib/email-templates";
 import { smtpReplyTo } from "../src/lib/mailer";
+import { clientIp } from "../src/lib/http";
 import { csvCell } from "../src/lib/csv";
 import { isPlaceholderEmail } from "../src/lib/ids";
 import { assignmentError, canAccessComplaint, canAssignComplaint, canFileOnBehalf, canHandleComplaint, canManageDirectory, canManageUsers, canReceiveAssignment, canViewAudit, canViewComplaints, canViewVisitStats, scopeClause, type SessionUser } from "../src/lib/rbac";
@@ -212,6 +213,20 @@ describe("routing and access", () => {
     expect(scopeClause(other).sql).toContain("department_id");
   });
 
+  it("excludes the department chair from a file that concerns the head, unless the VC later assigns it", () => {
+    const academic = { facultyId: "foc", departmentId: "foc-aids", category: "academic_teaching" };
+    const flagged = { ...academic, concernsDepartmentHead: true };
+    const dean: SessionUser = { ...chair, id: "dean-1", role: "dean", departmentId: null };
+    const vc: SessionUser = { ...chair, id: "vc-1", role: "vice_chancellor", facultyId: null, departmentId: null };
+    expect(canAccessComplaint(chair, flagged)).toBe(false);
+    expect(canAccessComplaint(chair, academic)).toBe(true);
+    expect(canAccessComplaint(dean, flagged)).toBe(true);
+    expect(canAccessComplaint(vc, flagged)).toBe(true);
+    expect(scopeClause(chair).sql).toContain("concerns_department_head");
+    expect(scopeClause(dean).sql).not.toContain("concerns_department_head");
+    expect(scopeClause(vc).sql).toBe("1 = 1");
+  });
+
   it("does not copy the chairperson when the student flags a conflict, and adds the harassment route", () => {
     const recipients = buildRecipientList({
       category: "harassment",
@@ -290,6 +305,11 @@ describe("routing and access", () => {
 
   it("escapes CSV cells", () => {
     expect(csvCell('She said "no", then left')).toBe('"She said ""no"", then left"');
+    expect(csvCell("=CMD()")).toBe("'=CMD()");
+    expect(csvCell("+1+1")).toBe("'+1+1");
+    expect(csvCell("-1+2")).toBe("'-1+2");
+    expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
+    expect(csvCell("plain")).toBe("plain");
   });
 });
 
@@ -751,5 +771,266 @@ describe("committee address", () => {
     await ensureDatabase();
     const row = await getClient().execute("SELECT value FROM settings WHERE key = 'harassment_committee_email'");
     expect(String(row.rows[0]?.value)).toBe("somiya.ambreen@mnsuam.edu.pk");
+  });
+});
+
+describe("student tracking history", () => {
+  it("hides assignment events and officer names from the student tracking view", async () => {
+    const { submitComplaint, trackComplaint, getComplaintForUser, applyComplaintAction } = await import("../src/lib/complaints");
+    const { insertUser } = await import("../src/lib/auth");
+
+    const created = await submitComplaint(
+      { ...base, subject: "Student tracking should hide assignment details" },
+      [],
+      { ip: "203.0.113.10", appUrl: "http://localhost:3000" },
+    );
+    const vc = await insertUser({
+      email: "vc.trackhide@mnsuam.invalid",
+      name: "VC Track Hide",
+      password: "ChangeMe_Now_12",
+      role: "vice_chancellor",
+      facultyId: null,
+      departmentId: null,
+    });
+    const otherChair = await insertUser({
+      email: "chair.trackhide@mnsuam.invalid",
+      name: "Assigned Officer Name",
+      password: "ChangeMe_Now_12",
+      role: "chairperson",
+      facultyId: "foc",
+      departmentId: "foc-cs",
+    });
+    const row = await (await import("../src/lib/db")).getClient().execute({
+      sql: "SELECT id FROM complaints WHERE tracking_number = ?",
+      args: [created.trackingNumber],
+    });
+    const complaintId = String(row.rows[0]?.id);
+    await applyComplaintAction(vc, complaintId, { type: "assign", assigneeId: otherChair.id }, "http://localhost:3000");
+
+    const staffView = await getComplaintForUser(vc, complaintId);
+    expect(staffView.events.some((event) => event.eventType === "assigned")).toBe(true);
+    expect(staffView.events.some((event) => event.actorName === "VC Track Hide")).toBe(true);
+    expect(staffView.events.some((event) => (event.publicMessage || "").includes("Assigned Officer Name"))).toBe(true);
+
+    const view = await trackComplaint(created.trackingNumber, created.secretKey, "203.0.113.11");
+    expect(view.events.some((event) => event.eventType === "assigned")).toBe(false);
+    expect(view.events.every((event) => event.actorName === null)).toBe(true);
+    expect(JSON.stringify(view)).not.toContain("Assigned Officer Name");
+    expect(JSON.stringify(view)).not.toContain("VC Track Hide");
+    expect(JSON.stringify(view)).not.toMatch(/assigned to/i);
+  });
+});
+
+describe("concerns the department head — staff access", () => {
+  it("keeps the file off the chair's list, detail, CSV and attachments until the VC assigns it", async () => {
+    const { submitComplaint, listComplaints, getComplaintForUser, exportComplaints, readAttachment, applyComplaintAction } = await import("../src/lib/complaints");
+    const { insertUser } = await import("../src/lib/auth");
+
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x00]);
+    const created = await submitComplaint(
+      { ...base, concernsDepartmentHead: true, subject: "This file concerns the head of department" },
+      [{ filename: "evidence.png", bytes: png }],
+      { ip: "203.0.113.20", appUrl: "http://localhost:3000" },
+    );
+    const chair = await insertUser({
+      email: "chair.conflict@mnsuam.invalid",
+      name: "Conflicted Chair",
+      password: "ChangeMe_Now_12",
+      role: "chairperson",
+      facultyId: "foc",
+      departmentId: "foc-aids",
+    });
+    const dean = await insertUser({
+      email: "dean.conflict@mnsuam.invalid",
+      name: "Faculty Dean",
+      password: "ChangeMe_Now_12",
+      role: "dean",
+      facultyId: "foc",
+      departmentId: null,
+    });
+    const vc = await insertUser({
+      email: "vc.conflict@mnsuam.invalid",
+      name: "VC Conflict",
+      password: "ChangeMe_Now_12",
+      role: "vice_chancellor",
+      facultyId: null,
+      departmentId: null,
+    });
+    const db = (await import("../src/lib/db")).getClient();
+    const row = await db.execute({
+      sql: "SELECT id FROM complaints WHERE tracking_number = ?",
+      args: [created.trackingNumber],
+    });
+    const complaintId = String(row.rows[0]?.id);
+    const attachment = await db.execute({
+      sql: "SELECT id FROM attachments WHERE complaint_id = ?",
+      args: [complaintId],
+    });
+    const attachmentId = String(attachment.rows[0]?.id);
+
+    await expect(getComplaintForUser(chair, complaintId)).rejects.toMatchObject({ status: 404 });
+    await expect(readAttachment(chair, attachmentId)).rejects.toMatchObject({ status: 404 });
+    const chairList = await listComplaints(chair, { q: created.trackingNumber });
+    expect(chairList.items.some((item) => item.trackingNumber === created.trackingNumber)).toBe(false);
+    const chairCsv = await exportComplaints(chair, { q: created.trackingNumber });
+    expect(chairCsv).not.toContain(created.trackingNumber);
+
+    const deanView = await getComplaintForUser(dean, complaintId);
+    expect(deanView.trackingNumber).toBe(created.trackingNumber);
+    const vcView = await getComplaintForUser(vc, complaintId);
+    expect(vcView.trackingNumber).toBe(created.trackingNumber);
+
+    await applyComplaintAction(vc, complaintId, { type: "assign", assigneeId: chair.id }, "http://localhost:3000");
+    const assigned = await getComplaintForUser(chair, complaintId);
+    expect(assigned.trackingNumber).toBe(created.trackingNumber);
+    const file = await readAttachment(chair, attachmentId);
+    expect(file.filename).toBe("evidence.png");
+    const assignedList = await listComplaints(chair, { q: created.trackingNumber });
+    expect(assignedList.items.some((item) => item.trackingNumber === created.trackingNumber)).toBe(true);
+  });
+});
+
+describe("login rate limit and client IP", () => {
+  it("trusts X-Real-IP, then the last X-Forwarded-For hop", () => {
+    const withReal = new Request("http://localhost/api/auth/login", {
+      headers: { "x-forwarded-for": "8.8.8.8, 203.0.113.50", "x-real-ip": "203.0.113.40" },
+    });
+    expect(clientIp(withReal)).toBe("203.0.113.40");
+    const forwardedOnly = new Request("http://localhost/api/auth/login", {
+      headers: { "x-forwarded-for": "8.8.8.8, 203.0.113.51" },
+    });
+    expect(clientIp(forwardedOnly)).toBe("203.0.113.51");
+    const bare = new Request("http://localhost/api/auth/login");
+    expect(clientIp(bare)).toBe("0.0.0.0");
+  });
+
+  it("does not lock a correct password after failed guesses from other addresses, and keeps a generic error", async () => {
+    const { insertUser } = await import("../src/lib/auth");
+    const { POST } = await import("../src/app/api/auth/login/route");
+    await insertUser({
+      email: "login.limit@mnsuam.invalid",
+      name: "Login Limit User",
+      password: "ChangeMe_Now_12",
+      role: "staff",
+      facultyId: "foc",
+      departmentId: "foc-aids",
+    });
+
+    async function login(ip: string, password: string) {
+      const req = new Request("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": ip, host: "localhost:3000" },
+        body: JSON.stringify({ email: "login.limit@mnsuam.invalid", password }),
+      });
+      return POST(req);
+    }
+
+    for (let i = 0; i < 11; i += 1) {
+      const failed = await login(`198.51.100.${i + 1}`, "WrongPassword_99");
+      const body = await failed.json();
+      expect(failed.status === 401 || failed.status === 429).toBe(true);
+      if (failed.status === 401) {
+        expect(body.error).toBe("The email or password is not correct.");
+      }
+    }
+
+    const ok = await login("203.0.113.60", "ChangeMe_Now_12");
+    expect(ok.status).toBe(200);
+    const wrong = await login("203.0.113.61", "WrongPassword_99");
+    expect(wrong.status).toBe(401);
+    expect(await wrong.json()).toEqual({ error: "The email or password is not correct." });
+  });
+});
+
+describe("sessions, health, staff email spacing and withdrawal mail", () => {
+  it("deletes the user's sessions on password change and on an admin reset", async () => {
+    const { insertUser, createSession, userFromToken, changeOwnPassword, updateUser } = await import("../src/lib/auth");
+    const user = await insertUser({
+      email: "session.reset@mnsuam.invalid",
+      name: "Session Reset User",
+      password: "ChangeMe_Now_12",
+      role: "staff",
+      facultyId: "foc",
+      departmentId: "foc-aids",
+    });
+    const token = await createSession(user.id);
+    expect(await userFromToken(token)).not.toBeNull();
+    await changeOwnPassword(user, "ChangeMe_Now_12", "ChangeMe_Now_13");
+    expect(await userFromToken(token)).toBeNull();
+
+    const again = await insertUser({
+      email: "session.adminreset@mnsuam.invalid",
+      name: "Admin Reset User",
+      password: "ChangeMe_Now_12",
+      role: "staff",
+      facultyId: "foc",
+      departmentId: "foc-aids",
+    });
+    const admin = await insertUser({
+      email: "session.admin@mnsuam.invalid",
+      name: "Admin Session",
+      password: "ChangeMe_Now_12",
+      role: "admin",
+      facultyId: null,
+      departmentId: null,
+    });
+    const adminToken = await createSession(again.id);
+    expect(await userFromToken(adminToken)).not.toBeNull();
+    await updateUser(admin, again.id, { password: "ChangeMe_Now_14" });
+    expect(await userFromToken(adminToken)).toBeNull();
+  });
+
+  it("returns only ok from /api/health", async () => {
+    const { GET } = await import("../src/app/api/health/route");
+    const res = await GET();
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ ok: true });
+    expect(body).not.toHaveProperty("mail");
+  });
+
+  it("keeps blank lines in staff email bodies", () => {
+    const message = staffEmail({
+      role: "dean",
+      trackingNumber: "MNS-2026-ABCDEFGH",
+      category: "academic_teaching",
+      subject: "Lecture materials were not provided",
+      description: "The notes have not been shared.",
+      departmentName: "Department of Artificial Intelligence and Data Science",
+      facultyName: "Faculty of Computing",
+      anonymous: false,
+      concernsDepartmentHead: false,
+      dueAt: "2026-12-10T05:00:00.000Z",
+      appUrl: "https://complaints.example",
+    });
+    expect(message.text).toMatch(/\n\nSummary:\n/);
+    expect(message.text).toContain(SYSTEM_GENERATED_FOOTER);
+  });
+
+  it("sends a withdrawal confirmation to the student with the system footer", async () => {
+    const { submitComplaint, withdrawComplaint } = await import("../src/lib/complaints");
+    const { getClient } = await import("../src/lib/db");
+    const created = await submitComplaint(
+      { ...base, subject: "Student asks to withdraw this complaint", studentEmail: "withdraw.student@example.com" },
+      [],
+      { ip: "203.0.113.70", appUrl: "http://localhost:3000" },
+    );
+    const result = await withdrawComplaint(created.trackingNumber, created.secretKey, "203.0.113.71", "http://localhost:3000");
+    expect(result.status).toBe("withdrawn");
+    const row = await getClient().execute({
+      sql: "SELECT id FROM complaints WHERE tracking_number = ?",
+      args: [created.trackingNumber],
+    });
+    const mail = await getClient().execute({
+      sql: "SELECT to_address, subject, body FROM mail_log WHERE complaint_id = ? AND to_address = ?",
+      args: [String(row.rows[0]?.id), "withdraw.student@example.com"],
+    });
+    expect(mail.rows.length).toBeGreaterThan(0);
+    const confirmation = mail.rows.find((item) => String(item.subject) === `Update on complaint ${created.trackingNumber}`);
+    expect(confirmation).toBeTruthy();
+    expect(String(confirmation?.subject)).toBe(`Update on complaint ${created.trackingNumber}`);
+    expect(String(confirmation?.body)).toContain("You withdrew this complaint");
+    expect(String(confirmation?.body)).toContain(SYSTEM_GENERATED_FOOTER);
+    expect(String(confirmation?.body)).toContain("http://localhost:3000/track");
   });
 });
