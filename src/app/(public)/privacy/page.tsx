@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { REGISTRAR_ADDRESS, REGISTRAR_EMAIL, REGISTRAR_PHONE } from "@/lib/policy";
 
+export const revalidate = 60;
+
 export const metadata: Metadata = { title: "Privacy notice" };
 
 export default function PrivacyPage() {

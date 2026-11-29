@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SLA } from "@/lib/sla";
 
+export const revalidate = 60;
+
 export const metadata: Metadata = { title: "Complaint procedure" };
 
 export default function ProcedurePage() {

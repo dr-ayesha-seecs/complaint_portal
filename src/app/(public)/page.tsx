@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CATEGORIES } from "@/lib/categories";
 import { SLA } from "@/lib/sla";
 
+export const revalidate = 60;
+
 export default function HomePage() {
   const groups = [...new Set(CATEGORIES.map((item) => item.group))];
   return (
