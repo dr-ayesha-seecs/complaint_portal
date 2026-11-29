@@ -70,6 +70,10 @@ export async function destroySession(token: string | undefined): Promise<void> {
   await getClient().execute({ sql: "DELETE FROM sessions WHERE token_hash = ?", args: [hashSessionToken(token)] });
 }
 
+export async function destroyUserSessions(userId: string): Promise<void> {
+  await getClient().execute({ sql: "DELETE FROM sessions WHERE user_id = ?", args: [userId] });
+}
+
 export async function userFromToken(token: string | undefined): Promise<SessionUser | null> {
   if (!token) return null;
   await ensureDatabase();
@@ -166,6 +170,7 @@ export async function updateUser(
           WHERE id = ?`,
     args: [role, facultyId, departmentId, active ? 1 : 0, new Date().toISOString(), passwordHash, userId],
   });
+  if (passwordHash) await destroyUserSessions(userId);
 }
 
 function checkedPassword(password: string): string {
@@ -184,6 +189,7 @@ export async function changeOwnPassword(user: SessionUser, currentPassword: stri
     sql: "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
     args: [await hashPassword(nextPassword), new Date().toISOString(), user.id],
   });
+  await destroyUserSessions(user.id);
   await audit({ actorId: user.id, action: "password_changed", entity: "user", entityId: user.id });
 }
 

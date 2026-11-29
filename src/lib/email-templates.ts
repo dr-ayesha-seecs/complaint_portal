@@ -67,7 +67,6 @@ export function staffEmail(input: {
         UNIVERSITY_NAME,
         "Students Complaints Portal",
       ]
-        .filter((line) => line !== "")
         .join("\n")),
     };
   }
@@ -101,7 +100,6 @@ export function staffEmail(input: {
       UNIVERSITY_NAME,
       "Students Complaints Portal",
     ]
-      .filter((line) => line !== "")
       .join("\n")),
   };
 }
