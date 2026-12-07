@@ -331,10 +331,39 @@ describe("roles and assignments", () => {
     expect(canViewComplaints(admin)).toBe(false);
     expect(canHandleComplaint(admin)).toBe(false);
     expect(canAssignComplaint(admin)).toBe(false);
+    expect(canReceiveAssignment("admin")).toBe(false);
     expect(canManageDirectory(admin)).toBe(true);
     expect(canManageUsers(admin)).toBe(true);
     expect(canViewAudit(admin)).toBe(true);
     expect(scopeClause(admin).sql).toBe("0 = 1");
+    expect(assignmentError("admin", null, null)).toBeNull();
+    expect(assignmentError("admin", "foc", null)).not.toBeNull();
+  });
+
+  it("lets an administrator with a department act as HoD of that unit only", () => {
+    const adminHod: SessionUser = { ...admin, facultyId: "foc", departmentId: "foc-aids" };
+    const otherDept = { facultyId: "foc", departmentId: "foc-it", category: "academic_teaching" };
+    const harassment = { ...academic, category: "harassment" };
+    const flagged = { ...academic, concernsDepartmentHead: true };
+    expect(assignmentError("admin", "foc", "foc-aids")).toBeNull();
+    expect(canManageDirectory(adminHod)).toBe(true);
+    expect(canManageUsers(adminHod)).toBe(true);
+    expect(canViewAudit(adminHod)).toBe(true);
+    expect(canViewComplaints(adminHod)).toBe(true);
+    expect(canHandleComplaint(adminHod)).toBe(true);
+    expect(canAssignComplaint(adminHod)).toBe(false);
+    expect(canReceiveAssignment("admin", "foc-aids")).toBe(true);
+    expect(canAccessComplaint(adminHod, academic)).toBe(true);
+    expect(canAccessComplaint(adminHod, otherDept)).toBe(false);
+    expect(canAccessComplaint(adminHod, harassment)).toBe(false);
+    expect(canAccessComplaint(adminHod, flagged)).toBe(false);
+    expect(scopeClause(adminHod).sql).toContain("department_id");
+    expect(scopeClause(adminHod).sql).toContain("concerns_department_head");
+    expect(scopeClause(adminHod).sql).toContain("complaint_assignments");
+    expect(scopeClause(adminHod).args).toEqual(["foc-aids", "admin-1"]);
+    // A plain administrator still has no complaint scope.
+    expect(canAccessComplaint(admin, academic)).toBe(false);
+    expect(canViewComplaints(admin)).toBe(false);
   });
 
   it("lets the Vice Chancellor read every complaint and assign, but not manage accounts", () => {
@@ -553,7 +582,7 @@ describe("public organisation and portal visits", () => {
     await resetClient();
     await ensureDatabase();
     const migrations = await getClient().execute("SELECT id FROM schema_migrations ORDER BY id");
-    expect(migrations.rows.map((row) => String(row.id))).toEqual(["001_init", "002_page_visits", "003_filed_by_user", "004_council_name_consent", "005_feedback"]);
+    expect(migrations.rows.map((row) => String(row.id))).toEqual(["001_init", "002_page_visits", "003_filed_by_user", "004_council_name_consent", "005_feedback", "006_admin_hod_scope"]);
   });
 });
 
@@ -1032,5 +1061,94 @@ describe("sessions, health, staff email spacing and withdrawal mail", () => {
     expect(String(confirmation?.body)).toContain("You withdrew this complaint");
     expect(String(confirmation?.body)).toContain(SYSTEM_GENERATED_FOOTER);
     expect(String(confirmation?.body)).toContain("http://localhost:3000/track");
+  });
+});
+
+
+describe("administrator with HoD scope", () => {
+  it("sees and resolves AI&DS complaints, not other departments or harassment, and can open a VC assignment", async () => {
+    const { submitComplaint, getComplaintForUser, listComplaints, applyComplaintAction, assignComplaint } = await import("../src/lib/complaints");
+    const { insertUser } = await import("../src/lib/auth");
+    const { getClient } = await import("../src/lib/db");
+
+    const adminHod = await insertUser({
+      email: "admin.hod.test@mnsuam.invalid",
+      name: "Admin and HoD",
+      password: "ChangeMe_Now_12",
+      role: "admin",
+      facultyId: "foc",
+      departmentId: "foc-aids",
+    });
+    expect(adminHod.role).toBe("admin");
+    expect(adminHod.departmentId).toBe("foc-aids");
+
+    async function idByTracking(trackingNumber: string): Promise<string> {
+      const row = await getClient().execute({
+        sql: "SELECT id FROM complaints WHERE tracking_number = ?",
+        args: [trackingNumber],
+      });
+      return String(row.rows[0]?.id);
+    }
+
+    const aids = await submitComplaint(base, [], { ip: "127.0.0.51", appUrl: "http://localhost:3000" });
+    const other = await submitComplaint(
+      { ...base, departmentId: "foc-it", programme: "BS Information Technology", subject: "Lab access in another department" },
+      [],
+      { ip: "127.0.0.52", appUrl: "http://localhost:3000" },
+    );
+    const harassment = await submitComplaint(
+      {
+        ...base,
+        category: "harassment",
+        harassmentType: "other",
+        subject: "Harassment report that an HoD must not see",
+        description: "A confidential harassment narrative that must stay with the committee and the Vice Chancellor only.",
+        studentName: "Confidential Student",
+        studentEmail: "confidential.student@example.com",
+        registrationNumber: "2022-AI-099",
+      },
+      [],
+      { ip: "127.0.0.53", appUrl: "http://localhost:3000" },
+    );
+
+    const aidsId = await idByTracking(aids.trackingNumber);
+    const otherId = await idByTracking(other.trackingNumber);
+    const harassmentId = await idByTracking(harassment.trackingNumber);
+
+    const visible = await getComplaintForUser(adminHod, aidsId);
+    expect(visible.trackingNumber).toBe(aids.trackingNumber);
+    const listed = await listComplaints(adminHod, {});
+    expect(listed.items.some((item) => item.id === aidsId)).toBe(true);
+    expect(listed.items.some((item) => item.id === otherId)).toBe(false);
+    expect(listed.items.some((item) => item.id === harassmentId)).toBe(false);
+    await expect(getComplaintForUser(adminHod, otherId)).rejects.toMatchObject({ status: 404 });
+    await expect(getComplaintForUser(adminHod, harassmentId)).rejects.toMatchObject({ status: 404 });
+
+    await applyComplaintAction(adminHod, aidsId, { type: "note", note: "HoD admin internal note" }, "http://localhost:3000");
+    await applyComplaintAction(
+      adminHod,
+      aidsId,
+      { type: "respond", status: "in_progress", message: "We are looking into the missing lecture materials." },
+      "http://localhost:3000",
+    );
+    await applyComplaintAction(adminHod, aidsId, { type: "status", status: "resolved" }, "http://localhost:3000");
+    const resolved = await getComplaintForUser(adminHod, aidsId);
+    expect(resolved.status).toBe("resolved");
+    expect(resolved.notes.some((note) => note.body === "HoD admin internal note")).toBe(true);
+
+    const vc = await insertUser({
+      email: "vc.adminhod.test@mnsuam.invalid",
+      name: "Vice Chancellor Test",
+      password: "ChangeMe_Now_12",
+      role: "vice_chancellor",
+      facultyId: null,
+      departmentId: null,
+    });
+    await assignComplaint(vc, otherId, adminHod.id);
+    const assigned = await getComplaintForUser(adminHod, otherId);
+    expect(assigned.trackingNumber).toBe(other.trackingNumber);
+    expect(assigned.assignees.some((item) => item.id === adminHod.id)).toBe(true);
+    await applyComplaintAction(adminHod, otherId, { type: "status", status: "resolved" }, "http://localhost:3000");
+    expect((await getComplaintForUser(adminHod, otherId)).status).toBe("resolved");
   });
 });

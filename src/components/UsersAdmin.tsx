@@ -86,6 +86,11 @@ export function UsersAdmin({ users, directory }: { users: SessionUser[]; directo
             </select>
           </div>
           <div className="field">
+            {role === "admin" ? (
+              <p className="muted">
+                Leave faculty and department blank for administrator-only access. Assign both to add HoD access for one department; that does not open every complaint file.
+              </p>
+            ) : null}
             <label htmlFor="facultyId">Faculty</label>
             <select id="facultyId" value={facultyId} onChange={(event) => setFacultyId(event.target.value)}>
               <option value="">None</option>

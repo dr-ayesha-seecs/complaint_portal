@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = "005_feedback";
+export const SCHEMA_VERSION = "006_admin_hod_scope";
 
 /** 005_feedback. Only CREATE ... IF NOT EXISTS, so it is safe to run any number of times. */
 export const FEEDBACK_MIGRATION_STATEMENTS: string[] = [
@@ -246,5 +246,22 @@ export const LATER_MIGRATIONS: { id: string; statements: string[] }[] = [
     // Every statement is idempotent. scripts/migrate-feedback.ts runs the same list on its own.
     id: "005_feedback",
     statements: FEEDBACK_MIGRATION_STATEMENTS,
+  },
+  {
+    // Optional HoD scope on a system administrator (faculty_id + department_id).
+    // Sets the known admin account to the Department of Artificial Intelligence
+    // and Data Science only if it does not already have a department. Safe to
+    // run twice: the WHERE clause makes a second run a no-op once set, and
+    // ensureDatabase records the migration id after the first successful run.
+    id: "006_admin_hod_scope",
+    statements: [
+      `UPDATE users
+       SET faculty_id = 'foc',
+           department_id = 'foc-aids',
+           updated_at = datetime('now')
+       WHERE lower(email) = 'ayesha.hakim@mnsuam.edu.pk'
+         AND role = 'admin'
+         AND department_id IS NULL`,
+    ],
   },
 ];

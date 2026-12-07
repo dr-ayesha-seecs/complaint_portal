@@ -41,7 +41,16 @@ export function assignmentError(
   departmentId: string | null,
   departmentFacultyId?: string | null,
 ): string | null {
-  if (role === "admin" || role === "vice_chancellor" || role === "harassment_focal" || role === "student_council") {
+  if (role === "admin") {
+    if ((facultyId && !departmentId) || (!facultyId && departmentId)) {
+      return "To add HoD access, assign both a faculty and a department. Leave both blank for administrator-only access.";
+    }
+    if (departmentId && departmentFacultyId && departmentFacultyId !== facultyId) {
+      return "That department is not in the selected faculty.";
+    }
+    return null;
+  }
+  if (role === "vice_chancellor" || role === "harassment_focal" || role === "student_council") {
     if (facultyId || departmentId) return "This role covers the whole university and is not tied to one faculty.";
     return null;
   }
@@ -77,12 +86,27 @@ export function assignmentError(
  * complainant details, and may add internal notes to follow up. It cannot change
  * status, respond formally, escalate or assign.
  *
- * System administrators do not see complaint contents. The Vice Chancellor may also
- * give one named person access to a single file by assigning it.
+ * System administrators do not see complaint contents unless they are also given a
+ * department as HoD scope. That extra scope is limited to that department and follows
+ * the same rules as a chairperson (no committee-category files). The Vice Chancellor
+ * may also give one named person access to a single file by assigning it.
  */
+/** True when an administrator has also been given a single department as HoD scope. */
+export function adminHodDepartmentId(user: SessionUser): string | null {
+  if (!user.active || user.role !== "admin" || !user.departmentId) return null;
+  return user.departmentId;
+}
+
 export function canAccessComplaint(user: SessionUser, complaint: ScopedComplaint): boolean {
   if (!user.active) return false;
-  if (user.role === "admin") return false;
+  if (user.role === "admin") {
+    const departmentId = adminHodDepartmentId(user);
+    if (!departmentId) return false;
+    if (isCommitteeCategory(complaint.category)) return false;
+    if (departmentId !== complaint.departmentId) return false;
+    if (complaint.concernsDepartmentHead) return false;
+    return true;
+  }
   if (user.role === "vice_chancellor") return true;
   const committee = isCommitteeCategory(complaint.category);
   if (user.role === "harassment_focal") return committee;
@@ -107,7 +131,15 @@ const COMMITTEE_SQL = "('harassment', 'discrimination', 'bullying_ragging')";
 export function scopeClause(user: SessionUser, alias = "c"): { sql: string; args: string[] } {
   const column = (name: string) => `${alias}.${name}`;
   if (!user.active) return { sql: "0 = 1", args: [] };
-  if (user.role === "admin") return { sql: "0 = 1", args: [] };
+  if (user.role === "admin") {
+    const departmentId = adminHodDepartmentId(user);
+    if (!departmentId) return { sql: "0 = 1", args: [] };
+    // Same department scope as a chairperson, plus files the VC assigns to this account.
+    return {
+      sql: `((${column("department_id")} = ? AND ${column("category")} NOT IN ${COMMITTEE_SQL} AND ${column("concerns_department_head")} = 0) OR EXISTS (SELECT 1 FROM complaint_assignments a WHERE a.complaint_id = ${alias}.id AND a.user_id = ?))`,
+      args: [departmentId, user.id],
+    };
+  }
   if (user.role === "vice_chancellor") return { sql: "1 = 1", args: [] };
 
   const notCommittee = `${column("category")} NOT IN ${COMMITTEE_SQL}`;
@@ -150,11 +182,14 @@ export function canViewAudit(user: SessionUser): boolean {
 }
 
 export function canViewComplaints(user: SessionUser): boolean {
-  return user.active && user.role !== "admin";
+  return user.active && (user.role !== "admin" || Boolean(adminHodDepartmentId(user)));
 }
 
 export function canHandleComplaint(user: SessionUser): boolean {
-  return user.active && user.role !== "admin" && user.role !== "vice_chancellor" && user.role !== "student_council";
+  if (!user.active) return false;
+  if (user.role === "vice_chancellor" || user.role === "student_council") return false;
+  if (user.role === "admin") return Boolean(adminHodDepartmentId(user));
+  return true;
 }
 
 /** Accounts that may file complaints on behalf of students (and see a list of what they filed). */
@@ -163,8 +198,10 @@ export function canFileOnBehalf(user: SessionUser): boolean {
 }
 
 /** Roles that may be given access to a single complaint file by the Vice Chancellor. */
-export function canReceiveAssignment(role: string): boolean {
-  return role !== "admin" && role !== "student_council";
+export function canReceiveAssignment(role: string, departmentId?: string | null): boolean {
+  if (role === "student_council") return false;
+  if (role === "admin") return Boolean(departmentId);
+  return true;
 }
 
 export function canAssignComplaint(user: SessionUser): boolean {

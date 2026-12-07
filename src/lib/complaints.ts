@@ -690,8 +690,11 @@ export async function mayAccessComplaint(
   complaint: { facultyId: string; departmentId: string; category: string; concernsDepartmentHead?: boolean },
 ): Promise<boolean> {
   if (!user.active) return false;
-  if (user.role === "admin") return false;
   if (canAccessComplaint(user, complaint)) return true;
+  // Plain administrators cannot be given a file. An admin who also has HoD scope
+  // may receive a Vice Chancellor assignment, like any other handling officer.
+  if (user.role === "student_council") return false;
+  if (user.role === "admin" && !user.departmentId) return false;
   return hasAssignment(user.id, complaintId);
 }
 
@@ -718,7 +721,7 @@ export async function listAssignableUsers(user: SessionUser): Promise<{ id: stri
   if (!canAssignComplaint(user)) throw new HttpError(403, "Only the Vice Chancellor can assign complaints.");
   await ensureDatabase();
   const rows = await getClient().execute(
-    "SELECT id, name, email, role FROM users WHERE active = 1 AND role NOT IN ('admin', 'student_council') ORDER BY name",
+    "SELECT id, name, email, role, department_id FROM users WHERE active = 1 AND role != 'student_council' AND (role != 'admin' OR department_id IS NOT NULL) ORDER BY name",
   );
   return rows.rows.map((row) => {
     const record = row as SqlRow;
@@ -740,10 +743,11 @@ export async function assignComplaint(user: SessionUser, complaintId: string, as
   if (!row.rows[0]) throw new HttpError(404, "That account was not found.");
   const assigneeRole = String((row.rows[0] as SqlRow).role || "");
   const assigneeName = String((row.rows[0] as SqlRow).name || "");
+  const assigneeDepartmentId = text(row.rows[0] as SqlRow, "department_id");
   const active = Number((row.rows[0] as SqlRow).active ?? 0) === 1;
   if (!active) throw new HttpError(400, "That account is not active.");
-  if (!canReceiveAssignment(assigneeRole)) {
-    throw new HttpError(400, "System administrators and the Student Council do not receive access to complaint files.");
+  if (!canReceiveAssignment(assigneeRole, assigneeDepartmentId)) {
+    throw new HttpError(400, "System administrators without HoD scope and the Student Council do not receive access to complaint files.");
   }
   const now = new Date().toISOString();
   try {
