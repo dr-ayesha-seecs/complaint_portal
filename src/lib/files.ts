@@ -35,6 +35,10 @@ export function extensionOf(filename: string): string {
 export function inspectFile(filename: string, bytes: Uint8Array): { filename: string; mime: string } {
   if (bytes.byteLength === 0) throw new HttpError(400, "One of the files is empty.");
   if (bytes.byteLength > MAX_BYTES) throw new HttpError(400, "Each file must be 1 MB or smaller.");
+  // Reject path separators, parent-directory references and NUL bytes outright.
+  if (/[\\/\u0000]/.test(filename) || filename.includes("..")) {
+    throw new HttpError(400, "An attachment file name is not allowed. Please rename the file and try again.");
+  }
   const ext = extensionOf(filename);
   const kind = KINDS.find((item) => item.ext.includes(ext));
   if (!kind || !kind.match(bytes)) {

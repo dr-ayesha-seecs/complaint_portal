@@ -136,11 +136,16 @@ async function uniqueFeedbackNumber(now: Date): Promise<string> {
   throw new HttpError(500, "Could not allocate a reference number. Please try again.");
 }
 
+/** Feedback submissions allowed per IP per hour. */
+export const FEEDBACK_SUBMIT_LIMIT = 5;
+
 export async function submitFeedback(
   raw: unknown,
   ctx: { ip: string; appUrl: string; turnstileToken?: string },
 ): Promise<{ trackingNumber: string; secretKey: string; emailed: boolean }> {
   await ensureDatabase();
+  // Count every feedback attempt per IP, including invalid ones, before any validation.
+  await assertRateLimit(`feedback:${hashIp(ctx.ip) ?? ctx.ip}`, FEEDBACK_SUBMIT_LIMIT, 60 * 60 * 1000);
   await verifyTurnstile(ctx.turnstileToken, ctx.ip);
   const parsed = feedbackSchema.safeParse(raw);
   if (!parsed.success) {
@@ -151,7 +156,6 @@ export async function submitFeedback(
     throw new HttpError(400, "Choose the type of feedback.");
   }
   const ipHash = hashIp(ctx.ip);
-  await assertRateLimit(`feedback:${ipHash ?? ctx.ip}`, 8, 60 * 60 * 1000);
 
   const place = await loadPlace(input.facultyId, input.departmentId);
   const now = new Date();
