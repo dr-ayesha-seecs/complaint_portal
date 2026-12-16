@@ -152,12 +152,20 @@ function blankToNull(value: string | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
+/** Public complaint submissions allowed per IP per hour. */
+export const PUBLIC_SUBMIT_LIMIT = 5;
+
 export async function submitComplaint(
   raw: unknown,
   files: { filename: string; bytes: Uint8Array }[],
   ctx: { ip: string; appUrl: string; turnstileToken?: string; filedBy?: SessionUser | null },
 ): Promise<{ trackingNumber: string; secretKey: string; dueAt: string; emailed: boolean; filedOnBehalf: boolean }> {
   await ensureDatabase();
+  // Count every public submission attempt per IP, including invalid ones, before any validation.
+  const attemptFiledBy = ctx.filedBy && canFileOnBehalf(ctx.filedBy) ? ctx.filedBy : null;
+  if (!attemptFiledBy) {
+    await assertRateLimit(`submit:${hashIp(ctx.ip) ?? ctx.ip}`, PUBLIC_SUBMIT_LIMIT, 60 * 60 * 1000);
+  }
   await verifyTurnstile(ctx.turnstileToken, ctx.ip);
   const parsed = complaintSchema.safeParse(raw);
   if (!parsed.success) {
@@ -201,7 +209,6 @@ export async function submitComplaint(
   // signed-in session submitting through the public form is treated as public.
   const filedBy = ctx.filedBy && canFileOnBehalf(ctx.filedBy) ? ctx.filedBy : null;
   if (filedBy) await assertRateLimit(`submit-council:${filedBy.id}`, 60, 60 * 60 * 1000);
-  else await assertRateLimit(`submit:${ipHash ?? ctx.ip}`, 8, 60 * 60 * 1000);
   if (files.length > MAX_ATTACHMENTS) throw new HttpError(400, "You can attach up to 2 files.");
   const storedFiles = files.map((file) => {
     const checked = inspectFile(file.filename, file.bytes);

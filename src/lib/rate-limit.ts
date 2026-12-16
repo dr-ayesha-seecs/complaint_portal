@@ -1,7 +1,14 @@
 import { getClient } from "./db";
 import { HttpError } from "./http";
 
-export async function assertRateLimit(key: string, limit: number, windowMs: number): Promise<void> {
+export const LOCKOUT_MESSAGE = "Too many requests from your connection. Please wait a while and try again.";
+
+export async function assertRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+  message = LOCKOUT_MESSAGE,
+): Promise<void> {
   const db = getClient();
   const now = Date.now();
   const cutoff = now - windowMs;
@@ -14,6 +21,6 @@ export async function assertRateLimit(key: string, limit: number, windowMs: numb
   });
   const row = await db.execute({ sql: "SELECT count FROM rate_limits WHERE key = ?", args: [key] });
   if (Number(row.rows[0]?.count ?? 0) > limit) {
-    throw new HttpError(429, "Too many requests. Please wait a little and try again.");
+    throw new HttpError(429, message);
   }
 }
